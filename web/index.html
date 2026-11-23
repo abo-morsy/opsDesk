@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OpsDesk - Internal Support & Service Management</title>
+  <!-- Tailwind CSS & Professional Font -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            accent: { 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8' },
+            surface: { 950: '#090d16', 900: '#0f172a', 850: '#151f32', 800: '#1e293b', 700: '#334155' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    .status-dot { box-shadow: 0 0 8px currentColor; }
+  </style>
+</head>
+<body class="h-full bg-surface-950 text-slate-200 font-sans flex flex-col antialiased selection:bg-blue-600 selection:text-white">
+
+  <!-- ================= AUTH MODAL (LOGIN & SIGN UP) ================= -->
+  <div id="authModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm px-4">
+    <div class="bg-surface-900 border border-slate-800 rounded-xl shadow-2xl w-full max-w-sm overflow-hidden p-6">
+      
+      <!-- Logo Header -->
+      <div class="flex items-center space-x-2.5 mb-5">
+        <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-sm tracking-wider">
+          OD
+        </div>
+        <div>
+          <h2 class="text-sm font-semibold text-white tracking-tight">OpsDesk Portal</h2>
+          <p class="text-xs text-slate-400">IT Service Management & Dispatch</p>
+        </div>
+      </div>
+
+      <!-- Segmented Control Tabs -->
+      <div class="flex p-0.5 bg-surface-950 rounded-lg border border-slate-800 mb-5">
+        <button id="tabSignInBtn" onclick="switchAuthTab('signin')" class="flex-1 py-1.5 text-xs font-medium rounded-md bg-surface-800 text-white shadow-sm transition">
+          Sign In
+        </button>
+        <button id="tabSignUpBtn" onclick="switchAuthTab('signup')" class="flex-1 py-1.5 text-xs font-medium rounded-md text-slate-400 hover:text-slate-200 transition">
+          Register
+        </button>
+      </div>
+
+      <!-- Sign In Form -->
+      <div id="signInForm" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Username</label>
+          <input id="loginUser" type="text" placeholder="Enter username" class="w-full bg-surface-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition">
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Password</label>
+          <input id="loginPass" type="password" placeholder="••••••••" class="w-full bg-surface-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition">
+        </div>
+
+        <button onclick="submitLogin()" class="w-full mt-2 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-lg shadow-sm transition">
+          Sign In
+        </button>
+      </div>
+
+      <!-- Sign Up Form -->
+      <div id="signUpForm" class="space-y-3 hidden">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Username</label>
+          <input id="regUser" type="text" placeholder="username" class="w-full bg-surface-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500 transition">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Password</label>
+          <input id="regPass" type="password" placeholder="password" class="w-full bg-surface-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500 transition">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Role</label>
+          <select id="regRole" class="w-full bg-surface-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500 transition">
+            <option value="Employee">Employee</option>
+            <option value="IT_Support">IT Support Technician</option>
+          </select>
+        </div>
+        <button onclick="submitRegister()" class="w-full mt-2 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition">
+          Create Account
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ================= TOP APP BAR ================= -->
+  <header class="bg-surface-900 border-b border-slate-800 px-5 py-2.5 flex items-center justify-between shrink-0">
+    <div class="flex items-center space-x-3">
+      <div class="w-7 h-7 rounded-md bg-blue-600 flex items-center justify-center text-white font-bold text-xs tracking-wider">
+        OD
+      </div>
+      <div>
+        <h1 class="text-xs font-semibold text-white tracking-tight flex items-center gap-2">
+          OpsDesk IT Management
+          <span class="text-[10px] font-medium px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 border border-slate-700">v2.4.0</span>
+        </h1>
+      </div>
+    </div>
+
+    <!-- Telemetry Status Pills -->
+    <div class="hidden md:flex items-center space-x-2 text-xs">
+      <div class="flex items-center gap-1.5 bg-surface-950 border border-slate-800 px-2.5 py-1 rounded-md text-slate-400">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 status-dot"></span>
+        <span id="pingIndicator" class="font-mono text-[11px] text-slate-300">Ping: 2ms</span>
+      </div>
+      <div class="flex items-center gap-1.5 bg-surface-950 border border-slate-800 px-2.5 py-1 rounded-md text-slate-400 font-mono text-[11px]">
+        <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+        <span>AES-128</span>
+      </div>
+      <div class="flex items-center gap-1.5 bg-surface-950 border border-slate-800 px-2.5 py-1 rounded-md text-slate-400 text-[11px]">
+        <span>TCP: 8080</span>
+      </div>
+      <a href="http://localhost:8082" target="_blank" title="Open H2 Relational Database Web Console" class="flex items-center gap-1 bg-amber-950/60 hover:bg-amber-900/60 border border-amber-800/80 px-2.5 py-1 rounded-md text-amber-300 text-[11px] font-mono transition">
+        <span>H2 DB Console</span>
+      </a>
+    </div>
+
+    <!-- User Profile Dropdown / Badge -->
+    <div class="flex items-center space-x-2.5">
+      <div class="flex items-center space-x-2 bg-surface-950 border border-slate-800 px-2.5 py-1 rounded-md">
+        <div id="userAvatar" class="w-5 h-5 rounded bg-slate-700 flex items-center justify-center font-semibold text-slate-200 text-[11px] uppercase">
+          U
+        </div>
+        <div class="text-left">
+          <span id="userNameDisplay" class="text-xs font-medium text-slate-200">Guest</span>
+          <span class="text-slate-500 mx-1">•</span>
+          <span id="userRoleBadge" class="text-[10px] text-slate-400">Connecting</span>
+        </div>
+      </div>
+      <button onclick="logout()" title="Sign Out" class="p-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-800 rounded transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ================= MAIN APP BODY ================= -->
+  <div class="flex-1 flex overflow-hidden">
+    
+    <!-- LEFT SIDEBAR -->
+    <aside class="w-56 bg-surface-900 border-r border-slate-800 flex flex-col justify-between shrink-0">
+      <div class="p-3 space-y-4">
+        
+        <div>
+          <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider px-2.5 mb-1.5">
+            Workspace
+          </div>
+          <nav class="space-y-0.5">
+            <button onclick="switchView('chat')" id="navChat" class="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition bg-slate-800 text-white">
+              <svg class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path></svg>
+              <span>Team Chat</span>
+            </button>
+            <button onclick="switchView('tickets')" id="navTickets" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs font-medium transition text-slate-400 hover:bg-slate-800/60 hover:text-slate-200">
+              <div class="flex items-center gap-2.5">
+                <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
+                <span>Incidents & SLA</span>
+              </div>
+              <span id="ticketCountBadge" class="px-1.5 py-0.2 text-[10px] rounded bg-slate-800 text-slate-300 font-mono">0</span>
+            </button>
+            <button onclick="switchView('private')" id="navPrivate" class="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition text-slate-400 hover:bg-slate-800/60 hover:text-slate-200">
+              <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+              <span>Direct Support</span>
+            </button>
+            <button onclick="switchView('vault')" id="navVault" class="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition text-slate-400 hover:bg-slate-800/60 hover:text-slate-200">
+              <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
+              <span>Attachments</span>
+            </button>
+            <button onclick="switchView('metrics')" id="navMetrics" class="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition text-slate-400 hover:bg-slate-800/60 hover:text-slate-200">
+              <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+              <span>System Metrics</span>
+            </button>
+          </nav>
+        </div>
+
+        <!-- SLA Metric Snapshot -->
+        <div class="bg-surface-950 border border-slate-800 rounded-lg p-3 text-xs space-y-2">
+          <div class="flex items-center justify-between text-slate-400 text-[11px]">
+            <span>SLA Resolution Rate</span>
+            <span id="resRatePct" class="font-mono text-emerald-400 font-semibold">0%</span>
+          </div>
+          <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+            <div id="resRateBar" class="bg-blue-500 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <div class="flex justify-between text-[10px] text-slate-400 pt-0.5">
+            <span>Breaches: <span id="sideBreaches" class="font-mono text-rose-400">0</span></span>
+            <span>Active: <span id="sideUsers" class="font-mono text-slate-300">1</span></span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Action Button -->
+      <div class="p-3 border-t border-slate-800">
+        <button onclick="openCreateTicketModal()" class="w-full py-1.5 px-3 bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-md text-xs transition flex items-center justify-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+          <span>New Incident</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN VIEW AREA -->
+    <main class="flex-1 flex flex-col bg-surface-950 overflow-hidden">
+
+      <!-- ================= VIEW 1: CHAT ================= -->
+      <section id="viewChat" class="flex-1 flex flex-col h-full overflow-hidden">
+        
+        <div class="px-5 py-2.5 bg-surface-900 border-b border-slate-800 flex items-center justify-between">
+          <div class="flex items-center space-x-2 text-xs">
+            <span class="text-slate-400 font-medium">Channel:</span>
+            <span class="text-white font-semibold">#operations</span>
+            <span class="text-slate-500">|</span>
+            <span class="text-slate-400">End-to-End Encrypted Session</span>
+          </div>
+          <button onclick="exportChatAudit()" class="px-2.5 py-1 bg-surface-950 hover:bg-slate-800 border border-slate-800 text-[11px] text-slate-300 rounded transition font-medium">
+            Export Transcript
+          </button>
+        </div>
+
+        <div id="chatMessagesStream" class="flex-1 overflow-y-auto p-5 space-y-3">
+          <div class="border border-slate-800 bg-surface-900/60 rounded-lg p-3 text-center text-xs text-slate-400">
+            Channel history is encrypted using AES-128 and authenticated via TCP Port 8080.
+          </div>
+        </div>
+
+        <div class="p-3 bg-surface-900 border-t border-slate-800">
+          <form onsubmit="handleSendChat(event)" class="flex items-center gap-2">
+            <input id="chatInput" type="text" placeholder="Send message..." class="flex-1 bg-surface-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition">
+            <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold transition">
+              Send
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 2: INCIDENTS & SLA ================= -->
+      <section id="viewTickets" class="flex-1 flex flex-col h-full overflow-hidden hidden p-5 space-y-4">
+        
+        <!-- Summary Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <div class="bg-surface-900 border border-slate-800 rounded-lg p-3.5">
+            <span class="text-[11px] text-slate-400 font-medium">Total Incidents</span>
+            <h4 id="statTotalTickets" class="text-xl font-bold text-white mt-0.5">0</h4>
+          </div>
+          <div class="bg-surface-900 border border-slate-800 rounded-lg p-3.5">
+            <span class="text-[11px] text-slate-400 font-medium">In Progress</span>
+            <h4 id="statInProgress" class="text-xl font-bold text-amber-400 mt-0.5">0</h4>
+          </div>
+          <div class="bg-surface-900 border border-slate-800 rounded-lg p-3.5">
+            <span class="text-[11px] text-slate-400 font-medium">Resolved</span>
+            <h4 id="statResolved" class="text-xl font-bold text-emerald-400 mt-0.5">0</h4>
+          </div>
+          <div class="bg-surface-900 border border-slate-800 rounded-lg p-3.5">
+            <span class="text-[11px] text-slate-400 font-medium">SLA Breached</span>
+            <h4 id="statBreached" class="text-xl font-bold text-rose-400 mt-0.5">0</h4>
+          </div>
+        </div>
+
+        <!-- Incidents Table -->
+        <div class="flex-1 bg-surface-900 border border-slate-800 rounded-lg flex flex-col overflow-hidden">
+          <div class="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between">
+            <span class="text-xs font-semibold text-white">Active Queue</span>
+            <button onclick="openCreateTicketModal()" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded text-xs font-medium transition">
+              + New Incident
+            </button>
+          </div>
+
+          <div class="flex-1 overflow-y-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-surface-950 text-slate-400 font-semibold uppercase text-[10px] tracking-wider sticky top-0 border-b border-slate-800">
+                <tr>
+                  <th class="py-2.5 px-3.5">ID & Title</th>
+                  <th class="py-2.5 px-3.5">Priority</th>
+                  <th class="py-2.5 px-3.5">Creator</th>
+                  <th class="py-2.5 px-3.5">Assignee</th>
+                  <th class="py-2.5 px-3.5">Status</th>
+                  <th class="py-2.5 px-3.5">Remaining SLA</th>
+                  <th class="py-2.5 px-3.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="ticketsTableBody" class="divide-y divide-slate-800/80">
+                <!-- Dynamically Populated -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ================= VIEW 3: DIRECT SUPPORT ================= -->
+      <section id="viewPrivate" class="flex-1 flex flex-col h-full overflow-hidden hidden">
+        <div class="px-5 py-2.5 bg-surface-900 border-b border-slate-800 flex items-center justify-between">
+          <div class="flex items-center space-x-2 text-xs">
+            <span class="text-slate-400 font-medium">Direct Session:</span>
+            <span id="privateRoomHeader" class="text-white font-semibold">No Ticket Selected</span>
+          </div>
+          <select id="privateRoomSelect" onchange="switchPrivateRoom(this.value)" class="bg-surface-950 border border-slate-800 text-xs text-white rounded px-2.5 py-1 focus:outline-none">
+            <option value="">Select Ticket Room...</option>
+          </select>
+        </div>
+
+        <div id="privateChatStream" class="flex-1 overflow-y-auto p-5 space-y-3">
+          <div class="border border-slate-800 bg-surface-900/60 rounded-lg p-3 text-center text-xs text-slate-400">
+            Select an active incident from the table or dropdown above to begin a dedicated 1-on-1 support session.
+          </div>
+        </div>
+
+        <div class="p-3 bg-surface-900 border-t border-slate-800">
+          <form onsubmit="handleSendPrivateChat(event)" class="flex items-center gap-2">
+            <input id="privateChatInput" type="text" placeholder="Type direct response to assigned technician..." class="flex-1 bg-surface-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500 transition">
+            <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold transition">
+              Send
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 4: ATTACHMENTS ================= -->
+      <section id="viewVault" class="flex-1 flex flex-col h-full overflow-hidden hidden p-5 space-y-4">
+        <div class="bg-surface-900 border border-slate-800 rounded-lg p-4 flex items-center justify-between">
+          <div>
+            <h3 class="text-xs font-semibold text-white">Attachment Storage</h3>
+            <p class="text-[11px] text-slate-400 mt-0.5">Upload crash dumps, log traces, and screenshots. Verifies data integrity with SHA-256 hashes.</p>
+          </div>
+          <div>
+            <label class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded text-xs font-medium transition cursor-pointer flex items-center gap-1.5">
+              <span>Upload Attachment</span>
+              <input type="file" onchange="handleFileUpload(this)" class="hidden">
+            </label>
+          </div>
+        </div>
+
+        <div class="flex-1 bg-surface-900 border border-slate-800 rounded-lg overflow-hidden flex flex-col">
+          <div class="px-4 py-2 border-b border-slate-800 text-[11px] font-semibold text-slate-400">
+            Repository Index
+          </div>
+          <div class="flex-1 overflow-y-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-surface-950 text-slate-400 uppercase text-[10px] font-semibold tracking-wider sticky top-0 border-b border-slate-800">
+                <tr>
+                  <th class="py-2.5 px-3.5">Filename</th>
+                  <th class="py-2.5 px-3.5">Size</th>
+                  <th class="py-2.5 px-3.5">Uploader</th>
+                  <th class="py-2.5 px-3.5">SHA-256 Checksum</th>
+                  <th class="py-2.5 px-3.5 text-right">Download</th>
+                </tr>
+              </thead>
+              <tbody id="filesTableBody" class="divide-y divide-slate-800/80">
+                <!-- Dynamically Populated -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 5: METRICS ================= -->
+      <section id="viewMetrics" class="flex-1 overflow-y-auto p-5 space-y-4 hidden">
+        <div class="bg-surface-900 border border-slate-800 rounded-lg p-5">
+          <h3 class="text-xs font-semibold text-white mb-3">System Performance Counters</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div class="bg-surface-950 border border-slate-800 p-3 rounded-lg">
+              <p class="text-[11px] text-slate-400">Encrypted Packets Processed</p>
+              <h4 id="metricPackets" class="text-lg font-mono font-bold text-white mt-1">0</h4>
+            </div>
+            <div class="bg-surface-950 border border-slate-800 p-3 rounded-lg">
+              <p class="text-[11px] text-slate-400">Bandwidth Volume</p>
+              <h4 id="metricBandwidth" class="text-lg font-mono font-bold text-white mt-1">0.00 KB</h4>
+            </div>
+            <div class="bg-surface-950 border border-slate-800 p-3 rounded-lg">
+              <p class="text-[11px] text-slate-400">SLA Auto-Escalations</p>
+              <h4 id="metricEscalations" class="text-lg font-mono font-bold text-rose-400 mt-1">0</h4>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-surface-900 border border-slate-800 rounded-lg p-5">
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="text-xs font-semibold text-white">Audit Logging & Compliance</h4>
+            <button onclick="downloadAuditReport()" class="px-2.5 py-1 bg-surface-950 hover:bg-slate-800 border border-slate-800 text-slate-300 rounded text-[11px] font-medium transition">
+              Export Audit File
+            </button>
+          </div>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            State transitions, socket operations, and SLA milestones are recorded by the Java server engine.
+          </p>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ================= CREATE INCIDENT MODAL ================= -->
+  <div id="createTicketModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm px-4 hidden">
+    <div class="bg-surface-900 border border-slate-800 rounded-xl shadow-xl w-full max-w-md p-5">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5 mb-3.5">
+        <h3 class="text-xs font-semibold text-white">Create Incident Ticket</h3>
+        <button onclick="closeCreateTicketModal()" class="text-slate-400 hover:text-white text-xs">Close</button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-[11px] font-medium text-slate-300 mb-1">Incident Summary</label>
+          <input id="ticketTitleInput" type="text" placeholder="e.g. Core switch packet drop in Zone B" class="w-full bg-surface-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-medium text-slate-300 mb-1">Priority (Target SLA)</label>
+          <select id="ticketPriorityInput" class="w-full bg-surface-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
+            <option value="CRITICAL">P1 - Critical (2 Minutes SLA)</option>
+            <option value="HIGH">P2 - High (5 Minutes SLA)</option>
+            <option value="MEDIUM" selected>P3 - Medium (10 Minutes SLA)</option>
+            <option value="LOW">P4 - Low (30 Minutes SLA)</option>
+          </select>
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2">
+          <button onclick="closeCreateTicketModal()" class="px-3 py-1.5 bg-surface-950 hover:bg-slate-800 text-slate-300 text-xs rounded-md transition">Cancel</button>
+          <button onclick="submitNewTicket()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium rounded-md transition">
+            Dispatch Incident
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= LOGIC & REAL-TIME POLLING ================= -->
+  <script>
+    let currentUser = null;
+    let currentRole = null;
+    let activeView = 'chat';
+    let ticketsCache = [];
+    let currentPrivateTicketId = null;
+
+    function switchView(viewName) {
+      activeView = viewName;
+      ['chat', 'tickets', 'private', 'vault', 'metrics'].forEach(v => {
+        const viewEl = document.getElementById('view' + v.charAt(0).toUpperCase() + v.slice(1));
+        const navEl = document.getElementById('nav' + v.charAt(0).toUpperCase() + v.slice(1));
+        if (v === viewName) {
+          viewEl.classList.remove('hidden');
+          navEl.className = "w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition bg-slate-800 text-white";
+        } else {
+          viewEl.classList.add('hidden');
+          navEl.className = "w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition text-slate-400 hover:bg-slate-800/60 hover:text-slate-200";
+        }
+      });
+      if (viewName === 'tickets') renderTicketsTable();
+    }
+
+    function switchAuthTab(tab) {
+      const signInForm = document.getElementById('signInForm');
+      const signUpForm = document.getElementById('signUpForm');
+      const tabSignInBtn = document.getElementById('tabSignInBtn');
+      const tabSignUpBtn = document.getElementById('tabSignUpBtn');
+
+      if (tab === 'signin') {
+        signInForm.classList.remove('hidden');
+        signUpForm.classList.add('hidden');
+        tabSignInBtn.className = "flex-1 py-1.5 text-xs font-medium rounded-md bg-surface-800 text-white shadow-sm transition";
+        tabSignUpBtn.className = "flex-1 py-1.5 text-xs font-medium rounded-md text-slate-400 hover:text-slate-200 transition";
+      } else {
+        signInForm.classList.add('hidden');
+        signUpForm.classList.remove('hidden');
+        tabSignUpBtn.className = "flex-1 py-1.5 text-xs font-medium rounded-md bg-surface-800 text-white shadow-sm transition";
+        tabSignInBtn.className = "flex-1 py-1.5 text-xs font-medium rounded-md text-slate-400 hover:text-slate-200 transition";
+      }
+    }
+
+    function quickFill(user, pass) {
+      document.getElementById('loginUser').value = user;
+      document.getElementById('loginPass').value = pass;
+    }
+
+    async function submitLogin() {
+      const u = document.getElementById('loginUser').value.trim();
+      const p = document.getElementById('loginPass').value.trim();
+      if (!u || !p) return alert('Enter credentials.');
+
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: u, password: p })
+        });
+        const data = await res.json();
+        if (data.status === 'OK') {
+          currentUser = data.username;
+          currentRole = data.role;
+          onLoginSuccess();
+        } else {
+          alert('Login failed: ' + data.message);
+        }
+      } catch (err) {
+        alert('Server connection error: ' + err);
+      }
+    }
+
+    async function submitRegister() {
+      const u = document.getElementById('regUser').value.trim();
+      const p = document.getElementById('regPass').value.trim();
+      const r = document.getElementById('regRole').value;
+      if (!u || !p) return alert('Fill in fields.');
+
+      try {
+        const res = await fetch('/api/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: u, password: p, role: r })
+        });
+        const data = await res.json();
+        if (data.status === 'OK') {
+          alert('Account created. Please sign in.');
+          document.getElementById('loginUser').value = u;
+          document.getElementById('loginPass').value = p;
+          switchAuthTab('signin');
+        } else {
+          alert('Registration error: ' + data.message);
+        }
+      } catch (err) {
+        alert('Error: ' + err);
+      }
+    }
+
+    function onLoginSuccess() {
+      document.getElementById('authModal').classList.add('hidden');
+      document.getElementById('userNameDisplay').innerText = currentUser;
+      document.getElementById('userAvatar').innerText = currentUser.charAt(0).toUpperCase();
+      
+      const roleBadge = document.getElementById('userRoleBadge');
+      if (currentRole === 'IT_Support') {
+        roleBadge.innerText = 'IT Support';
+        roleBadge.className = 'text-[10px] text-purple-400 font-medium';
+      } else {
+        roleBadge.innerText = 'Employee';
+        roleBadge.className = 'text-[10px] text-blue-400 font-medium';
+      }
+
+      startPollingEngines();
+    }
+
+    function logout() {
+      location.reload();
+    }
+
+    function startPollingEngines() {
+      setInterval(fetchMessages, 1200);
+      fetchMessages();
+
+      setInterval(fetchTickets, 1500);
+      fetchTickets();
+
+      setInterval(fetchTelemetry, 2000);
+      fetchTelemetry();
+
+      setInterval(fetchFiles, 3000);
+      fetchFiles();
+    }
+
+    let lastMsgCount = 0;
+    async function fetchMessages() {
+      try {
+        const res = await fetch('/api/messages');
+        const list = await res.json();
+        if (list.length !== lastMsgCount) {
+          lastMsgCount = list.length;
+          renderChat(list);
+        }
+      } catch (err) {}
+    }
+
+    function renderChat(messages) {
+      const container = document.getElementById('chatMessagesStream');
+      container.innerHTML = `
+        <div class="border border-slate-800 bg-surface-900/60 rounded-lg p-3 text-center text-xs text-slate-400">
+          Channel history is encrypted using AES-128 and authenticated via TCP Port 8080.
+        </div>
+      `;
+
+      messages.forEach(m => {
+        const isMe = m.sender === currentUser;
+        const msgDiv = document.createElement('div');
+        msgDiv.className = `flex ${isMe ? 'justify-end' : 'justify-start'}`;
+
+        const isAlert = m.text.includes('ALERT') || m.text.includes('BREACH');
+
+        msgDiv.innerHTML = `
+          <div class="max-w-[70%] ${isMe ? 'bg-blue-600 text-white rounded-lg' : isAlert ? 'bg-rose-950/40 border border-rose-800/60 text-rose-200 rounded-lg' : 'bg-surface-900 border border-slate-800 text-slate-200 rounded-lg'} px-3 py-2 text-xs">
+            <div class="flex items-center gap-2 mb-0.5 text-[10px]">
+              <span class="font-semibold ${isMe ? 'text-blue-100' : 'text-slate-300'}">${m.sender}</span>
+              <span class="uppercase tracking-wider ${m.role === 'IT_Support' ? 'text-purple-300' : 'text-blue-300'}">${m.role}</span>
+              <span class="text-slate-400 ml-auto">${m.time || ''}</span>
+            </div>
+            <p class="leading-relaxed">${escapeHtml(m.text)}</p>
+          </div>
+        `;
+        container.appendChild(msgDiv);
+      });
+      container.scrollTop = container.scrollHeight;
+    }
+
+    async function handleSendChat(e) {
+      e.preventDefault();
+      const input = document.getElementById('chatInput');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+
+      try {
+        await fetch('/api/messages', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sender: currentUser, role: currentRole, text: text })
+        });
+        fetchMessages();
+      } catch (err) {}
+    }
+
+    async function fetchTickets() {
+      try {
+        const res = await fetch('/api/tickets');
+        ticketsCache = await res.json();
+        updateTicketBadges();
+        if (activeView === 'tickets') renderTicketsTable();
+      } catch (err) {}
+    }
+
+    function updateTicketBadges() {
+      document.getElementById('ticketCountBadge').innerText = ticketsCache.length;
+      document.getElementById('statTotalTickets').innerText = ticketsCache.length;
+      
+      const inProg = ticketsCache.filter(t => t.status === 'IN_PROGRESS').length;
+      const resolved = ticketsCache.filter(t => t.status === 'RESOLVED').length;
+      const breached = ticketsCache.filter(t => t.status === 'BREACHED' || t.isEscalated).length;
+
+      document.getElementById('statInProgress').innerText = inProg;
+      document.getElementById('statResolved').innerText = resolved;
+      document.getElementById('statBreached').innerText = breached;
+      document.getElementById('sideBreaches').innerText = breached;
+
+      const rate = ticketsCache.length ? Math.round((resolved / ticketsCache.length) * 100) : 0;
+      document.getElementById('resRatePct').innerText = rate + '%';
+      document.getElementById('resRateBar').style.width = rate + '%';
+    }
+
+    function renderTicketsTable() {
+      const tbody = document.getElementById('ticketsTableBody');
+      tbody.innerHTML = '';
+
+      if (ticketsCache.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-500 text-xs">No active tickets.</td></tr>`;
+        return;
+      }
+
+      ticketsCache.forEach(t => {
+        const tr = document.createElement('tr');
+        const isBreached = t.isEscalated || t.status === 'BREACHED';
+        tr.className = `hover:bg-slate-800/40 transition ${isBreached ? 'bg-rose-950/20' : ''}`;
+
+        let pBadge = `<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-800 text-slate-300">P4 - Low</span>`;
+        if (t.priority === 'CRITICAL') pBadge = `<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-rose-950 text-rose-300 border border-rose-800">P1 - Critical</span>`;
+        else if (t.priority === 'HIGH') pBadge = `<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-950 text-amber-300 border border-amber-800">P2 - High</span>`;
+        else if (t.priority === 'MEDIUM') pBadge = `<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-800 text-slate-300">P3 - Med</span>`;
+
+        let sBadge = `<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-800 text-slate-300">Pending</span>`;
+        if (t.status === 'RESOLVED') sBadge = `<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-950 text-emerald-300 border border-emerald-800">Resolved</span>`;
+        else if (t.status === 'IN_PROGRESS') sBadge = `<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-950 text-blue-300 border border-blue-800">In Progress</span>`;
+        else if (t.status === 'BREACHED') sBadge = `<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-rose-950 text-rose-300 border border-rose-800">Breached</span>`;
+
+        tr.innerHTML = `
+          <td class="py-2.5 px-3.5 font-medium text-slate-200">#${t.id} <span class="text-slate-400 font-normal ml-1">${escapeHtml(t.title)}</span></td>
+          <td class="py-2.5 px-3.5">${pBadge}</td>
+          <td class="py-2.5 px-3.5 text-slate-400">${escapeHtml(t.creator)}</td>
+          <td class="py-2.5 px-3.5 text-slate-300">${escapeHtml(t.assignedTo)}</td>
+          <td class="py-2.5 px-3.5">${sBadge}</td>
+          <td class="py-2.5 px-3.5 font-mono text-[11px] ${t.remainingSeconds < 60 ? 'text-rose-400' : 'text-slate-300'}">
+            ${t.status === 'RESOLVED' ? '-' : (t.remainingSeconds + 's')}
+          </td>
+          <td class="py-2.5 px-3.5 text-right space-x-1 whitespace-nowrap">
+            ${currentRole === 'IT_Support' && t.status !== 'RESOLVED' ? `
+              <button onclick="claimTicket(${t.id})" class="px-2 py-0.5 bg-blue-600 hover:bg-blue-500 text-white rounded text-[10px] font-medium transition">Assign</button>
+              <button onclick="resolveTicket(${t.id})" class="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[10px] font-medium transition">Resolve</button>
+            ` : ''}
+            <button onclick="openPrivateTicketRoom(${t.id})" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[10px] font-medium transition">Direct</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function openCreateTicketModal() {
+      document.getElementById('createTicketModal').classList.remove('hidden');
+    }
+    function closeCreateTicketModal() {
+      document.getElementById('createTicketModal').classList.add('hidden');
+    }
+
+    async function submitNewTicket() {
+      const title = document.getElementById('ticketTitleInput').value.trim();
+      const priority = document.getElementById('ticketPriorityInput').value;
+      if (!title) return alert('Please enter summary.');
+
+      try {
+        await fetch('/api/tickets', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, priority, creator: currentUser })
+        });
+        closeCreateTicketModal();
+        document.getElementById('ticketTitleInput').value = '';
+        fetchTickets();
+        switchView('tickets');
+      } catch (err) {}
+    }
+
+    async function claimTicket(id) {
+      await fetch('/api/tickets/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, engineer: currentUser })
+      });
+      fetchTickets();
+    }
+
+    async function resolveTicket(id) {
+      await fetch('/api/tickets/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, engineer: currentUser })
+      });
+      fetchTickets();
+    }
+
+    function openPrivateTicketRoom(ticketId) {
+      currentPrivateTicketId = ticketId;
+      document.getElementById('privateRoomHeader').innerText = `Incident #${ticketId}`;
+      switchView('private');
+      fetchPrivateMessages();
+    }
+
+    async function fetchPrivateMessages() {
+      if (!currentPrivateTicketId) return;
+      try {
+        const res = await fetch('/api/room_messages?ticketId=' + currentPrivateTicketId);
+        const list = await res.json();
+        const container = document.getElementById('privateChatStream');
+        container.innerHTML = '';
+        list.forEach(m => {
+          const div = document.createElement('div');
+          div.className = "bg-surface-900 border border-slate-800 p-2.5 rounded text-xs";
+          div.innerHTML = `<span class="font-semibold text-slate-300">${m.sender}:</span> <span class="text-slate-200">${escapeHtml(m.text)}</span>`;
+          container.appendChild(div);
+        });
+        container.scrollTop = container.scrollHeight;
+      } catch (err) {}
+    }
+
+    async function handleSendPrivateChat(e) {
+      e.preventDefault();
+      const input = document.getElementById('privateChatInput');
+      const text = input.value.trim();
+      if (!text || !currentPrivateTicketId) return;
+      input.value = '';
+
+      await fetch('/api/room_messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ticketId: currentPrivateTicketId, sender: currentUser, text })
+      });
+      fetchPrivateMessages();
+    }
+
+    async function fetchTelemetry() {
+      try {
+        const start = performance.now();
+        const res = await fetch('/api/metrics');
+        const rtt = Math.round(performance.now() - start);
+        document.getElementById('pingIndicator').innerText = `Ping: ${rtt}ms`;
+
+        const data = await res.json();
+        document.getElementById('metricPackets').innerText = data.packets || 0;
+        document.getElementById('metricBandwidth').innerText = (data.bandwidthKb || 0) + ' KB';
+        document.getElementById('metricEscalations').innerText = data.slaBreaches || 0;
+        document.getElementById('sideUsers').innerText = data.activeUsers || 1;
+      } catch (err) {}
+    }
+
+    async function fetchFiles() {
+      try {
+        const res = await fetch('/api/files');
+        const files = await res.json();
+        const tbody = document.getElementById('filesTableBody');
+        tbody.innerHTML = '';
+        if (files.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="5" class="py-4 text-center text-slate-500 text-xs">No attachments logged.</td></tr>`;
+          return;
+        }
+        files.forEach(f => {
+          const tr = document.createElement('tr');
+          tr.className = "hover:bg-slate-800/40 transition";
+          tr.innerHTML = `
+            <td class="py-2.5 px-3.5 font-medium text-slate-200">${escapeHtml(f.name)}</td>
+            <td class="py-2.5 px-3.5 text-slate-400 font-mono text-[11px]">${f.size} B</td>
+            <td class="py-2.5 px-3.5 text-slate-300">${escapeHtml(f.uploader)}</td>
+            <td class="py-2.5 px-3.5 font-mono text-[10px] text-slate-400">${f.sha256.substring(0, 16)}...</td>
+            <td class="py-2.5 px-3.5 text-right">
+              <a href="/api/files/download?name=${encodeURIComponent(f.name)}" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-[11px] font-medium transition">
+                Download
+              </a>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch (err) {}
+    }
+
+    async function handleFileUpload(input) {
+      if (!input.files.length) return;
+      const file = input.files[0];
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('uploader', currentUser);
+
+      try {
+        await fetch('/api/files/upload', { method: 'POST', body: formData });
+        alert('File uploaded and hashed.');
+        fetchFiles();
+      } catch (err) {
+        alert('Upload failed: ' + err);
+      }
+    }
+
+    function downloadAuditReport() {
+      window.open('/api/audit/report', '_blank');
+    }
+
+    function exportChatAudit() {
+      window.open('/api/audit/report', '_blank');
+    }
+
+    function escapeHtml(str) {
+      return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+  </script>
+</body>
+</html>

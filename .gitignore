@@ -1,0 +1,25 @@
+# Compiled Java class files
+*.class
+
+# H2 Database runtime data and lock files
+*.mv.db
+*.lock.db
+*.trace.db
+
+# Extracted H2 library classes (already packaged in h2.jar)
+org/
+META-INF/
+
+# Storage directories contents
+server_storage/*
+!server_storage/.gitkeep
+downloads/*
+!downloads/.gitkeep
+
+# OS / Editor temporary files
+.DS_Store
+Thumbs.db
+*.tmp
+.idea/
+*.iml
+.vscode/
