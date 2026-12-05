@@ -10,13 +10,27 @@
 org/
 META-INF/
 
+# Keystores, private keys, agent credentials, and local secrets
+*.p12
+*.jks
+*.key
+*.pem
+*.cred
+.env
+.env.*
+
+# Agent runtime data directories
+remote-agent-data/
+deployment/OpsDesk-Agent/data/
+
 # Storage directories contents
 server_storage/*
 !server_storage/.gitkeep
 downloads/*
 !downloads/.gitkeep
 
-# OS / Editor temporary files
+# Logs and OS / Editor temporary files
+*.log
 .DS_Store
 Thumbs.db
 *.tmp

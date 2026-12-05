@@ -86,7 +86,6 @@
           <label class="block text-xs font-medium text-slate-300 mb-1">Role</label>
           <select id="regRole" class="w-full bg-surface-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500 transition">
             <option value="Employee">Employee</option>
-            <option value="IT_Support">IT Support Technician</option>
           </select>
         </div>
         <button onclick="submitRegister()" class="w-full mt-2 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition">
@@ -181,6 +180,10 @@
             <button onclick="switchView('metrics')" id="navMetrics" class="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition text-slate-400 hover:bg-slate-800/60 hover:text-slate-200">
               <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
               <span>System Metrics</span>
+            </button>
+            <button onclick="switchView('remote')" id="navRemote" class="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition text-slate-400 hover:bg-slate-800/60 hover:text-slate-200">
+              <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+              <span>Remote Support</span>
             </button>
           </nav>
         </div>
@@ -398,6 +401,95 @@
         </div>
       </section>
 
+      <!-- ================= VIEW 6: REMOTE SUPPORT (PHASE 2) ================= -->
+      <section id="viewRemote" class="flex-1 overflow-y-auto p-5 space-y-4 hidden">
+        <div class="bg-surface-900 border border-slate-800 rounded-lg p-4 flex items-center justify-between">
+          <div>
+            <h3 class="text-xs font-semibold text-white">Remote Support Devices & Consent</h3>
+            <p class="text-[11px] text-slate-400 mt-0.5">Enroll employee devices, view online status, and approve or reject incoming support sessions.</p>
+          </div>
+          <button onclick="generateEnrollToken()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded text-xs font-medium transition">
+            + Generate Enrollment Token
+          </button>
+        </div>
+
+        <div id="enrollTokenBox" class="hidden bg-surface-900 border border-blue-800/70 rounded-lg p-3 text-xs flex items-center justify-between">
+          <span class="text-slate-300">Single-use Enrollment Token: <code id="enrollTokenValue" class="font-mono text-blue-300 select-all"></code></span>
+          <span class="text-[11px] text-slate-400">Expires in 5 minutes</span>
+        </div>
+
+        <div class="bg-surface-900 border border-slate-800 rounded-lg overflow-hidden">
+          <div class="px-4 py-2 border-b border-slate-800 text-[11px] font-semibold text-slate-400">Registered Devices</div>
+          <table class="w-full text-left text-xs">
+            <thead class="bg-surface-950 text-slate-400 uppercase text-[10px] font-semibold border-b border-slate-800">
+              <tr>
+                <th class="py-2 px-3.5">Device ID</th>
+                <th class="py-2 px-3.5">Name</th>
+                <th class="py-2 px-3.5">Owner</th>
+                <th class="py-2 px-3.5">Status</th>
+                <th class="py-2 px-3.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="remoteDevicesBody" class="divide-y divide-slate-800/80"></tbody>
+          </table>
+        </div>
+
+        <div class="bg-surface-900 border border-slate-800 rounded-lg overflow-hidden">
+          <div class="px-4 py-2 border-b border-slate-800 flex items-center justify-between text-[11px] font-semibold text-slate-400">
+            <span>Remote Support Sessions</span>
+            <span id="activeRemoteTicketBadge" class="hidden text-[11px] text-blue-300 font-normal"></span>
+          </div>
+          <table class="w-full text-left text-xs">
+            <thead class="bg-surface-950 text-slate-400 uppercase text-[10px] font-semibold border-b border-slate-800">
+              <tr>
+                <th class="py-2 px-3.5">Session ID</th>
+                <th class="py-2 px-3.5">Ticket</th>
+                <th class="py-2 px-3.5">Device</th>
+                <th class="py-2 px-3.5">Support Engineer</th>
+                <th class="py-2 px-3.5">Duration</th>
+                <th class="py-2 px-3.5">State</th>
+                <th class="py-2 px-3.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="remoteSessionsBody" class="divide-y divide-slate-800/80"></tbody>
+          </table>
+        </div>
+
+        <!-- Live Screen Viewer & Remote Control (Phase 3 & 4) -->
+        <div id="remoteViewerCard" class="bg-surface-900 border border-slate-800 rounded-lg overflow-hidden hidden" tabindex="0">
+          <div class="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between flex-wrap gap-2">
+            <div class="flex items-center gap-2.5 text-xs">
+              <span class="font-semibold text-white">Live Screen Viewer</span>
+              <span id="viewerSessionLabel" class="font-mono text-[11px] text-slate-400"></span>
+              <span id="viewerStatusBadge" class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-800 text-slate-300">STOPPED</span>
+              <span id="viewerControlBadge" class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-800 text-slate-400">VIEW ONLY</span>
+              <span id="viewerQualityFps" class="font-mono text-[11px] text-slate-400">0 FPS</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <select id="viewerMonitorSelect" onchange="changeViewerMonitor()" class="bg-surface-950 border border-slate-800 text-[11px] text-white rounded px-2 py-1">
+                <option value="0">Monitor 0</option>
+              </select>
+              <button onclick="startViewingSession()" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[11px] font-medium">Start View</button>
+              <button onclick="stopViewingSession()" class="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 text-white rounded text-[11px] font-medium">Stop View</button>
+              <button id="btnRequestControl" onclick="requestRemoteControl()" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded text-[11px] font-medium">Request Control</button>
+              <button id="btnStopControl" onclick="stopRemoteControl()" class="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded text-[11px] font-medium hidden">Stop Control</button>
+            </div>
+          </div>
+          <div class="bg-black/80 p-3 flex items-center justify-center min-h-[280px]">
+            <img id="remoteScreenImg" alt="Remote Screen Stream" class="max-w-full max-h-[520px] rounded border border-slate-800 hidden select-none">
+            <div id="viewerPlaceholder" class="text-xs text-slate-400 text-center">
+              Click Start View to begin viewing the employee's screen (View-Only Mode).
+            </div>
+          </div>
+        </div>
+
+        <!-- Employee Control Consent & Active Indicator Banner -->
+        <div id="employeeControlBanner" class="hidden bg-amber-950/60 border border-amber-700 rounded-lg p-3.5 text-xs flex items-center justify-between gap-3">
+          <div id="employeeControlBannerText" class="text-amber-200 font-medium"></div>
+          <div id="employeeControlBannerActions" class="flex items-center gap-2 shrink-0"></div>
+        </div>
+      </section>
+
     </main>
   </div>
 
@@ -439,13 +531,14 @@
   <script>
     let currentUser = null;
     let currentRole = null;
+    let csrfToken = null;
     let activeView = 'chat';
     let ticketsCache = [];
     let currentPrivateTicketId = null;
 
     function switchView(viewName) {
       activeView = viewName;
-      ['chat', 'tickets', 'private', 'vault', 'metrics'].forEach(v => {
+      ['chat', 'tickets', 'private', 'vault', 'metrics', 'remote'].forEach(v => {
         const viewEl = document.getElementById('view' + v.charAt(0).toUpperCase() + v.slice(1));
         const navEl = document.getElementById('nav' + v.charAt(0).toUpperCase() + v.slice(1));
         if (v === viewName) {
@@ -457,6 +550,7 @@
         }
       });
       if (viewName === 'tickets') renderTicketsTable();
+      if (viewName === 'remote') { fetchRemoteDevices(); fetchRemoteSessions(); }
     }
 
     function switchAuthTab(tab) {
@@ -498,6 +592,7 @@
         if (data.status === 'OK') {
           currentUser = data.username;
           currentRole = data.role;
+          csrfToken = data.csrfToken || null;
           onLoginSuccess();
         } else {
           alert('Login failed: ' + data.message);
@@ -550,28 +645,79 @@
       startPollingEngines();
     }
 
-    function logout() {
+    async function logout() {
+      try {
+        await fetch('/api/logout', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : {}
+        });
+      } catch (err) {}
+      currentUser = null;
+      currentRole = null;
+      csrfToken = null;
       location.reload();
     }
 
+    async function restoreSession() {
+      try {
+        const res = await fetch('/api/session', { credentials: 'same-origin' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.status === 'OK' && data.authenticated) {
+          currentUser = data.username;
+          currentRole = data.role;
+          csrfToken = data.csrfToken || null;
+          onLoginSuccess();
+        }
+      } catch (err) {}
+    }
+
+    window.addEventListener('DOMContentLoaded', restoreSession);
+
+    let pollingTimers = [];
+
+    function stopPollingEngines() {
+      pollingTimers.forEach(id => clearInterval(id));
+      pollingTimers = [];
+    }
+
+    function handleUnauthorizedResponse(res) {
+      if (res && res.status === 401) {
+        stopPollingEngines();
+        currentUser = null;
+        currentRole = null;
+        csrfToken = null;
+        document.getElementById('authModal').classList.remove('hidden');
+        return true;
+      }
+      return false;
+    }
+
     function startPollingEngines() {
-      setInterval(fetchMessages, 1200);
+      stopPollingEngines();
+      pollingTimers.push(setInterval(fetchMessages, 1200));
       fetchMessages();
 
-      setInterval(fetchTickets, 1500);
+      pollingTimers.push(setInterval(fetchTickets, 1500));
       fetchTickets();
 
-      setInterval(fetchTelemetry, 2000);
+      pollingTimers.push(setInterval(fetchTelemetry, 2000));
       fetchTelemetry();
 
-      setInterval(fetchFiles, 3000);
+      pollingTimers.push(setInterval(fetchFiles, 3000));
       fetchFiles();
+
+      pollingTimers.push(setInterval(() => {
+        if (activeView === 'remote') { fetchRemoteDevices(); fetchRemoteSessions(); }
+      }, 2000));
     }
 
     let lastMsgCount = 0;
     async function fetchMessages() {
       try {
-        const res = await fetch('/api/messages');
+        const res = await fetch('/api/messages', { credentials: 'same-origin' });
+        if (handleUnauthorizedResponse(res)) return;
         const list = await res.json();
         if (list.length !== lastMsgCount) {
           lastMsgCount = list.length;
@@ -618,18 +764,20 @@
       input.value = '';
 
       try {
-        await fetch('/api/messages', {
+        const res = await fetch('/api/messages', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
           body: JSON.stringify({ sender: currentUser, role: currentRole, text: text })
         });
-        fetchMessages();
+        if (!handleUnauthorizedResponse(res)) fetchMessages();
       } catch (err) {}
     }
 
     async function fetchTickets() {
       try {
-        const res = await fetch('/api/tickets');
+        const res = await fetch('/api/tickets', { credentials: 'same-origin' });
+        if (handleUnauthorizedResponse(res)) return;
         ticketsCache = await res.json();
         updateTicketBadges();
         if (activeView === 'tickets') renderTicketsTable();
@@ -690,6 +838,7 @@
           <td class="py-2.5 px-3.5 text-right space-x-1 whitespace-nowrap">
             ${currentRole === 'IT_Support' && t.status !== 'RESOLVED' ? `
               <button onclick="claimTicket(${t.id})" class="px-2 py-0.5 bg-blue-600 hover:bg-blue-500 text-white rounded text-[10px] font-medium transition">Assign</button>
+              <button onclick="startRemoteForTicket(${t.id}, '${escapeHtml(t.creator)}')" class="px-2 py-0.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded text-[10px] font-medium transition">Remote</button>
               <button onclick="resolveTicket(${t.id})" class="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[10px] font-medium transition">Resolve</button>
             ` : ''}
             <button onclick="openPrivateTicketRoom(${t.id})" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[10px] font-medium transition">Direct</button>
@@ -712,11 +861,13 @@
       if (!title) return alert('Please enter summary.');
 
       try {
-        await fetch('/api/tickets', {
+        const res = await fetch('/api/tickets', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
           body: JSON.stringify({ title, priority, creator: currentUser })
         });
+        if (handleUnauthorizedResponse(res)) return;
         closeCreateTicketModal();
         document.getElementById('ticketTitleInput').value = '';
         fetchTickets();
@@ -725,21 +876,23 @@
     }
 
     async function claimTicket(id) {
-      await fetch('/api/tickets/claim', {
+      const res = await fetch('/api/tickets/claim', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
         body: JSON.stringify({ id, engineer: currentUser })
       });
-      fetchTickets();
+      if (!handleUnauthorizedResponse(res)) fetchTickets();
     }
 
     async function resolveTicket(id) {
-      await fetch('/api/tickets/resolve', {
+      const res = await fetch('/api/tickets/resolve', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
         body: JSON.stringify({ id, engineer: currentUser })
       });
-      fetchTickets();
+      if (!handleUnauthorizedResponse(res)) fetchTickets();
     }
 
     function openPrivateTicketRoom(ticketId) {
@@ -773,18 +926,20 @@
       if (!text || !currentPrivateTicketId) return;
       input.value = '';
 
-      await fetch('/api/room_messages', {
+      const res = await fetch('/api/room_messages', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
         body: JSON.stringify({ ticketId: currentPrivateTicketId, sender: currentUser, text })
       });
-      fetchPrivateMessages();
+      if (!handleUnauthorizedResponse(res)) fetchPrivateMessages();
     }
 
     async function fetchTelemetry() {
       try {
         const start = performance.now();
-        const res = await fetch('/api/metrics');
+        const res = await fetch('/api/metrics', { credentials: 'same-origin' });
+        if (handleUnauthorizedResponse(res)) return;
         const rtt = Math.round(performance.now() - start);
         document.getElementById('pingIndicator').innerText = `Ping: ${rtt}ms`;
 
@@ -798,7 +953,8 @@
 
     async function fetchFiles() {
       try {
-        const res = await fetch('/api/files');
+        const res = await fetch('/api/files', { credentials: 'same-origin' });
+        if (handleUnauthorizedResponse(res)) return;
         const files = await res.json();
         const tbody = document.getElementById('filesTableBody');
         tbody.innerHTML = '';
@@ -833,7 +989,13 @@
       formData.append('uploader', currentUser);
 
       try {
-        await fetch('/api/files/upload', { method: 'POST', body: formData });
+        const res = await fetch('/api/files/upload', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'X-CSRF-Token': csrfToken || '' },
+          body: formData
+        });
+        if (handleUnauthorizedResponse(res)) return;
         alert('File uploaded and hashed.');
         fetchFiles();
       } catch (err) {
@@ -852,6 +1014,389 @@
     function escapeHtml(str) {
       return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
+
+    async function generateEnrollToken() {
+      const res = await fetch('/api/remote/enroll-token', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'X-CSRF-Token': csrfToken || '' }
+      });
+      if (handleUnauthorizedResponse(res)) return;
+      const data = await res.json();
+      if (data.status === 'OK') {
+        document.getElementById('enrollTokenValue').innerText = data.enrollmentToken;
+        document.getElementById('enrollTokenBox').classList.remove('hidden');
+      }
+    }
+
+    async function fetchRemoteDevices() {
+      try {
+        const res = await fetch('/api/remote/devices', { credentials: 'same-origin' });
+        if (handleUnauthorizedResponse(res)) return;
+        const list = await res.json();
+        const tbody = document.getElementById('remoteDevicesBody');
+        tbody.innerHTML = list.length ? '' : '<tr><td colspan="5" class="py-4 text-center text-slate-500">No devices enrolled.</td></tr>';
+        list.forEach(d => {
+          const online = d.connectionStatus === 'ONLINE' && !d.isRevoked;
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td class="py-2 px-3.5 font-mono text-slate-200">${escapeHtml(d.deviceId)}</td>
+            <td class="py-2 px-3.5 text-slate-300">${escapeHtml(d.deviceName)}</td>
+            <td class="py-2 px-3.5 text-slate-400">${escapeHtml(d.ownerUsername)}</td>
+            <td class="py-2 px-3.5">${d.isRevoked ? '<span class="text-rose-400">REVOKED</span>' : (online ? '<span class="text-emerald-400">ONLINE</span>' : '<span class="text-slate-500">OFFLINE</span>')}</td>
+            <td class="py-2 px-3.5 text-right space-x-1">
+              ${currentRole === 'IT_Support' && online ? `<button onclick="requestRemoteSession('${escapeHtml(d.deviceId)}')" class="px-2 py-0.5 bg-blue-600 hover:bg-blue-500 text-white rounded text-[10px]">Request</button>` : ''}
+              ${!d.isRevoked ? `<button onclick="revokeRemoteDevice('${escapeHtml(d.deviceId)}')" class="px-2 py-0.5 bg-rose-700 hover:bg-rose-600 text-white rounded text-[10px]">Revoke</button>` : ''}
+            </td>`;
+          tbody.appendChild(tr);
+        });
+      } catch (e) {}
+    }
+
+    let selectedRemoteTicketId = 0;
+
+    function startRemoteForTicket(ticketId, creator) {
+      selectedRemoteTicketId = ticketId;
+      const badge = document.getElementById('activeRemoteTicketBadge');
+      if (badge) {
+        badge.innerHTML = `Linking next session to Ticket <strong>#${ticketId}</strong> (${escapeHtml(creator)}) <button onclick="clearRemoteTicketLink()" class="ml-2 underline text-slate-400">Clear</button>`;
+        badge.classList.remove('hidden');
+      }
+      switchView('remote');
+    }
+
+    function clearRemoteTicketLink() {
+      selectedRemoteTicketId = 0;
+      const badge = document.getElementById('activeRemoteTicketBadge');
+      if (badge) badge.classList.add('hidden');
+    }
+
+    function formatSessionDuration(createdAt, updatedAt, state) {
+      const endMs = ['REQUESTED','AWAITING_CONSENT','ACCEPTED','CONNECTING','ACTIVE'].includes(state) ? Date.now() : (updatedAt || createdAt);
+      const sec = Math.max(0, Math.floor((endMs - (createdAt || endMs)) / 1000));
+      const m = Math.floor(sec / 60), s = sec % 60;
+      return `${m}m ${s}s`;
+    }
+
+    async function fetchRemoteSessions() {
+      try {
+        const res = await fetch('/api/remote/sessions', { credentials: 'same-origin' });
+        if (handleUnauthorizedResponse(res)) return;
+        const list = await res.json();
+        const tbody = document.getElementById('remoteSessionsBody');
+        tbody.innerHTML = list.length ? '' : '<tr><td colspan="7" class="py-4 text-center text-slate-500">No remote sessions.</td></tr>';
+        const banner = document.getElementById('employeeControlBanner');
+        let showBanner = false;
+        list.forEach(s => {
+          const isOwner = s.ownerUsername === currentUser;
+          const canDisconnect = ['REQUESTED','AWAITING_CONSENT','ACCEPTED','CONNECTING','ACTIVE'].includes(s.state);
+          if (isOwner && s.state === 'ACTIVE' && s.controlState === 'CONTROL_AWAITING_CONSENT') {
+            showBanner = true;
+            document.getElementById('employeeControlBannerText').innerText =
+              `Support engineer "${s.supportUsername}" is requesting mouse & keyboard control for session ${s.sessionId}.`;
+            document.getElementById('employeeControlBannerActions').innerHTML = `
+              <button onclick="answerControlConsent('${escapeHtml(s.sessionId)}','ACCEPT')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[11px]">Approve Control</button>
+              <button onclick="answerControlConsent('${escapeHtml(s.sessionId)}','REJECT')" class="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded text-[11px]">Reject Control</button>`;
+          } else if (isOwner && s.state === 'ACTIVE' && s.controlState === 'CONTROL_ACTIVE') {
+            showBanner = true;
+            document.getElementById('employeeControlBannerText').innerText =
+              `REMOTE CONTROL ACTIVE: "${s.supportUsername}" currently has mouse & keyboard control on session ${s.sessionId}.`;
+            document.getElementById('employeeControlBannerActions').innerHTML = `
+              <button onclick="stopRemoteControl('${escapeHtml(s.sessionId)}')" class="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded text-[11px] font-semibold">Stop Control Immediately</button>`;
+          } else if (isOwner && s.state === 'ACTIVE' && !showBanner) {
+            showBanner = true;
+            document.getElementById('employeeControlBannerText').innerText =
+              `SCREEN SHARING ACTIVE: "${s.supportUsername}" is viewing your screen on session ${s.sessionId}${s.ticketId > 0 ? ' (Ticket #' + s.ticketId + ')' : ''}.`;
+            document.getElementById('employeeControlBannerActions').innerHTML = `
+              <button onclick="disconnectRemoteSession('${escapeHtml(s.sessionId)}')" class="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded text-[11px]">Disconnect</button>`;
+          }
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td class="py-2 px-3.5 font-mono text-slate-200">${escapeHtml(s.sessionId)}</td>
+            <td class="py-2 px-3.5 font-mono text-indigo-300">${s.ticketId > 0 ? ('#' + s.ticketId) : '-'}</td>
+            <td class="py-2 px-3.5 font-mono text-slate-300">${escapeHtml(s.deviceId)}</td>
+            <td class="py-2 px-3.5 text-slate-300">${escapeHtml(s.supportUsername)}</td>
+            <td class="py-2 px-3.5 font-mono text-slate-400">${formatSessionDuration(s.createdAt, s.updatedAt, s.state)}</td>
+            <td class="py-2 px-3.5 font-semibold text-blue-300">${escapeHtml(s.state)} <span class="text-[10px] text-slate-400">(${escapeHtml(s.controlState || 'CONTROL_NONE')})</span></td>
+            <td class="py-2 px-3.5 text-right space-x-1">
+              ${isOwner && s.state === 'AWAITING_CONSENT' ? `
+                <button onclick="answerConsent('${escapeHtml(s.sessionId)}','ACCEPT')" class="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[10px]">Approve</button>
+                <button onclick="answerConsent('${escapeHtml(s.sessionId)}','REJECT')" class="px-2 py-0.5 bg-rose-600 hover:bg-rose-500 text-white rounded text-[10px]">Reject</button>
+              ` : ''}
+              ${currentRole === 'IT_Support' && s.state === 'ACTIVE' ? `
+                <button onclick="openScreenViewer('${escapeHtml(s.sessionId)}','${escapeHtml(s.deviceId)}')" class="px-2 py-0.5 bg-blue-600 hover:bg-blue-500 text-white rounded text-[10px]">View Screen</button>
+              ` : ''}
+              ${canDisconnect ? `<button onclick="disconnectRemoteSession('${escapeHtml(s.sessionId)}')" class="px-2 py-0.5 bg-slate-700 hover:bg-slate-600 text-white rounded text-[10px]">Disconnect</button>` : ''}
+            </td>`;
+          tbody.appendChild(tr);
+        });
+        if (showBanner) banner.classList.remove('hidden');
+        else banner.classList.add('hidden');
+      } catch (e) {}
+    }
+
+    async function requestRemoteSession(deviceId) {
+      const payload = selectedRemoteTicketId > 0 ? { deviceId, ticketId: selectedRemoteTicketId } : { deviceId };
+      const res = await fetch('/api/remote/sessions/request', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
+        body: JSON.stringify(payload)
+      });
+      if (!handleUnauthorizedResponse(res)) {
+        clearRemoteTicketLink();
+        fetchRemoteSessions();
+      }
+    }
+
+    async function answerConsent(sessionId, decision) {
+      const res = await fetch('/api/remote/sessions/consent', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
+        body: JSON.stringify({ sessionId, decision })
+      });
+      if (!handleUnauthorizedResponse(res)) fetchRemoteSessions();
+    }
+
+    async function disconnectRemoteSession(sessionId) {
+      const res = await fetch('/api/remote/sessions/disconnect', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
+        body: JSON.stringify({ sessionId })
+      });
+      if (!handleUnauthorizedResponse(res)) fetchRemoteSessions();
+    }
+
+    async function revokeRemoteDevice(deviceId) {
+      const res = await fetch('/api/remote/devices/revoke', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
+        body: JSON.stringify({ deviceId })
+      });
+      if (!handleUnauthorizedResponse(res)) { fetchRemoteDevices(); fetchRemoteSessions(); }
+    }
+
+    let viewerSessionId = null;
+    let viewerTimer = null;
+    let viewerFrameCount = 0;
+    let viewerFpsStart = Date.now();
+    let viewerLastSeq = -1;
+
+    function openScreenViewer(sessionId, deviceId) {
+      viewerSessionId = sessionId;
+      document.getElementById('viewerSessionLabel').innerText = `${deviceId} (${sessionId})`;
+      document.getElementById('remoteViewerCard').classList.remove('hidden');
+      startViewingSession();
+    }
+
+    async function startViewingSession() {
+      if (!viewerSessionId) return;
+      const mon = parseInt(document.getElementById('viewerMonitorSelect').value || '0', 10);
+      const res = await fetch('/api/remote/stream/start', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
+        body: JSON.stringify({ sessionId: viewerSessionId, monitorIndex: mon })
+      });
+      if (handleUnauthorizedResponse(res)) return;
+      if (viewerTimer) clearInterval(viewerTimer);
+      viewerFrameCount = 0;
+      viewerFpsStart = Date.now();
+      viewerTimer = setInterval(pollScreenFrame, 150);
+    }
+
+    function changeViewerMonitor() {
+      if (viewerTimer) startViewingSession();
+    }
+
+    async function stopViewingSession() {
+      if (viewerTimer) { clearInterval(viewerTimer); viewerTimer = null; }
+      document.getElementById('viewerStatusBadge').innerText = 'STOPPED';
+      if (!viewerSessionId) return;
+      await fetch('/api/remote/stream/stop', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
+        body: JSON.stringify({ sessionId: viewerSessionId })
+      });
+    }
+
+    async function pollScreenFrame() {
+      if (!viewerSessionId) return;
+      try {
+        const res = await fetch('/api/remote/stream/frame?sessionId=' + encodeURIComponent(viewerSessionId), { credentials: 'same-origin' });
+        if (handleUnauthorizedResponse(res)) { if (viewerTimer) clearInterval(viewerTimer); return; }
+        const data = await res.json();
+        const badge = document.getElementById('viewerStatusBadge');
+        const img = document.getElementById('remoteScreenImg');
+        const ph = document.getElementById('viewerPlaceholder');
+
+        if (!res.ok || data.status !== 'OK') {
+          badge.innerText = data.sessionState || 'DISCONNECTED';
+          ph.innerText = data.message || 'Session disconnected';
+          ph.classList.remove('hidden');
+          img.classList.add('hidden');
+          if (viewerTimer) { clearInterval(viewerTimer); viewerTimer = null; }
+          return;
+        }
+
+        badge.innerText = data.streamStatus || 'STREAMING';
+        updateControlBadge(data.controlState || 'CONTROL_NONE');
+        const sel = document.getElementById('viewerMonitorSelect');
+        if (data.monitorCount && sel.options.length !== data.monitorCount) {
+          const cur = sel.value;
+          sel.innerHTML = '';
+          for (let i = 0; i < data.monitorCount; i++) {
+            const opt = document.createElement('option');
+            opt.value = String(i);
+            opt.text = 'Monitor ' + i;
+            sel.appendChild(opt);
+          }
+          sel.value = parseInt(cur, 10) < data.monitorCount ? cur : '0';
+        }
+
+        if (data.hasFrame && data.dataUrl) {
+          img.src = data.dataUrl;
+          img.classList.remove('hidden');
+          ph.classList.add('hidden');
+          if (data.seq !== viewerLastSeq) {
+            viewerLastSeq = data.seq;
+            viewerFrameCount++;
+          }
+          const elapsedSec = (Date.now() - viewerFpsStart) / 1000;
+          if (elapsedSec >= 1) {
+            const fps = (viewerFrameCount / elapsedSec).toFixed(1);
+            document.getElementById('viewerQualityFps').innerText = `${fps} FPS | ${data.width}x${data.height}`;
+            viewerFrameCount = 0;
+            viewerFpsStart = Date.now();
+          }
+        }
+      } catch (e) {}
+    }
+
+    let activeControlState = 'CONTROL_NONE';
+    let lastMouseMoveSent = 0;
+
+    function updateControlBadge(cs) {
+      activeControlState = cs;
+      const badge = document.getElementById('viewerControlBadge');
+      const reqBtn = document.getElementById('btnRequestControl');
+      const stopBtn = document.getElementById('btnStopControl');
+      if (cs === 'CONTROL_ACTIVE') {
+        badge.innerText = 'CONTROL ACTIVE';
+        badge.className = 'px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-900 text-emerald-300 border border-emerald-700';
+        reqBtn.classList.add('hidden');
+        stopBtn.classList.remove('hidden');
+      } else if (cs === 'CONTROL_AWAITING_CONSENT') {
+        badge.innerText = 'WAITING APPROVAL';
+        badge.className = 'px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-900 text-amber-300 border border-amber-700';
+        reqBtn.classList.add('hidden');
+        stopBtn.classList.remove('hidden');
+      } else {
+        badge.innerText = 'VIEW ONLY';
+        badge.className = 'px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-800 text-slate-400';
+        reqBtn.classList.remove('hidden');
+        stopBtn.classList.add('hidden');
+      }
+    }
+
+    async function requestRemoteControl() {
+      if (!viewerSessionId) return;
+      const res = await fetch('/api/remote/control/request', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
+        body: JSON.stringify({ sessionId: viewerSessionId })
+      });
+      if (!handleUnauthorizedResponse(res)) {
+        const d = await res.json();
+        if (d.controlState) updateControlBadge(d.controlState);
+      }
+    }
+
+    async function answerControlConsent(sessionId, decision) {
+      const res = await fetch('/api/remote/control/consent', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
+        body: JSON.stringify({ sessionId, decision })
+      });
+      if (!handleUnauthorizedResponse(res)) fetchRemoteSessions();
+    }
+
+    async function stopRemoteControl(sid) {
+      const targetSid = sid || viewerSessionId;
+      if (!targetSid) return;
+      const res = await fetch('/api/remote/control/stop', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
+        body: JSON.stringify({ sessionId: targetSid })
+      });
+      if (!handleUnauthorizedResponse(res)) {
+        updateControlBadge('CONTROL_STOPPED');
+        fetchRemoteSessions();
+      }
+    }
+
+    function getNormalizedCoords(e) {
+      const img = document.getElementById('remoteScreenImg');
+      const rect = img.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+      return { x, y };
+    }
+
+    async function sendControlInput(payload) {
+      if (!viewerSessionId || activeControlState !== 'CONTROL_ACTIVE') return;
+      payload.sessionId = viewerSessionId;
+      payload.monitorIndex = parseInt(document.getElementById('viewerMonitorSelect').value || '0', 10);
+      await fetch('/api/remote/control/input', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
+        body: JSON.stringify(payload)
+      });
+    }
+
+    (function attachViewerInputListeners() {
+      const img = document.getElementById('remoteScreenImg');
+      const card = document.getElementById('remoteViewerCard');
+      if (!img || !card) return;
+      img.addEventListener('mousemove', e => {
+        if (activeControlState !== 'CONTROL_ACTIVE') return;
+        const now = Date.now();
+        if (now - lastMouseMoveSent < 60) return;
+        lastMouseMoveSent = now;
+        const c = getNormalizedCoords(e);
+        if (c) sendControlInput({ type: 'MOUSE_MOVE', x: c.x, y: c.y });
+      });
+      img.addEventListener('click', e => {
+        card.focus();
+        const c = getNormalizedCoords(e);
+        if (c) sendControlInput({ type: 'MOUSE_CLICK', x: c.x, y: c.y, button: 'LEFT' });
+      });
+      img.addEventListener('dblclick', e => {
+        const c = getNormalizedCoords(e);
+        if (c) sendControlInput({ type: 'MOUSE_CLICK', x: c.x, y: c.y, button: 'DOUBLE_LEFT' });
+      });
+      img.addEventListener('contextmenu', e => {
+        if (activeControlState !== 'CONTROL_ACTIVE') return;
+        e.preventDefault();
+        const c = getNormalizedCoords(e);
+        if (c) sendControlInput({ type: 'MOUSE_CLICK', x: c.x, y: c.y, button: 'RIGHT' });
+      });
+      img.addEventListener('wheel', e => {
+        if (activeControlState !== 'CONTROL_ACTIVE') return;
+        e.preventDefault();
+        const c = getNormalizedCoords(e);
+        const amt = e.deltaY > 0 ? 3 : -3;
+        if (c) sendControlInput({ type: 'MOUSE_SCROLL', x: c.x, y: c.y, wheelAmount: amt });
+      }, { passive: false });
+      card.addEventListener('keydown', e => {
+        if (activeControlState !== 'CONTROL_ACTIVE') return;
+        e.preventDefault();
+        sendControlInput({ type: 'KEY_DOWN', keyCode: e.keyCode });
+      });
+      card.addEventListener('keyup', e => {
+        if (activeControlState !== 'CONTROL_ACTIVE') return;
+        e.preventDefault();
+        sendControlInput({ type: 'KEY_UP', keyCode: e.keyCode });
+      });
+    })();
   </script>
 </body>
 </html>
