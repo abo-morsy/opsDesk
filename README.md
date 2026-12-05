@@ -118,7 +118,7 @@ java -cp "$buildDir;h2.jar" Phase5IntegrationTest
 java -cp "$buildDir;h2.jar" StandaloneAgentPackageTest
 ```
 
-See [docs/testing/TESTING_GUIDE.md](docs/testing/TESTING_GUIDE.md) and [docs/security/SECURITY_MODEL.md](docs/security/SECURITY_MODEL.md) for full details.
+See [docs/testing/TESTING_GUIDE.md](docs/testing/TESTING_GUIDE.md), [docs/security/SECURITY_MODEL.md](docs/security/SECURITY_MODEL.md), and the Arabic/English complete guide [docs/OPSDESK_COMPLETE_GUIDE.md](docs/OPSDESK_COMPLETE_GUIDE.md) for full details.
 
 ---
 
