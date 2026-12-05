@@ -1,124 +1,88 @@
-# دليل OpsDesk الشامل — الإضافات الجديدة وطريقة التشغيل
+# OpsDesk — التعديلات المضافة ودليل التشغيل
 
-هذا الدليل يجمع كل ما تمت إضافته وتطويره في مشروع **OpsDesk** مع خطوات التشغيل الكاملة للسيرفر والعميل (Standalone Remote Agent) والاختبارات.
-
----
-
-## أولاً: ملخص المكونات والإضافات الجديدة
-
-### 1. نظام المصادقة والجلسات والصلاحيات (Authentication, Sessions & RBAC)
-- **تشفير كلمات المرور (`CryptoUtils.java`, `DatabaseManager.java`):** ترقية كلمات المرور إلى **PBKDF2WithHmacSHA256** (`120,000` iteration + Salt عشوائي 16 بايت).
-- **إدارة الجلسات (`SessionManager.java`):** إصدار جلسات بتوكن عشوائي 32 بايت (`SecureRandom`) في Cookie آمن (`OPSDESK_SESSION` مع `HttpOnly` و`SameSite=Lax`) ومدة صلاحية 30 دقيقة.
-- **حماية الـ APIs و CSRF (`ApiAuthenticationGuard.java`):**
-  - فرض تسجيل الدخول على جميع مسارات `/api/*` الخاصة.
-  - فرض `X-CSRF-Token` على جميع طلبات التعديل (`POST`, `PUT`, `PATCH`, `DELETE`).
-  - فصل الصلاحيات (`Employee` مقابل `IT_Support`) على السيرفر، ومنع التسجيل العام من منح صلاحيات `IT_Support`.
-
-### 2. التحصين الأمني الشامل (Security Hardening)
-- **منع Path Traversal:** التحقق من المسارات وتطبيعها (Canonicalization) في `StaticFileHandler` و`FileDownloadHandler` و`FileUploadHandler`.
-- **تأمين H2 Console:** حصر لوحة تحكم قاعدة البيانات على `localhost` فقط (منفذ `8082`) بدون `-webAllowOthers`.
-- **تأمين CORS و UDP:**
-  - إزالة `Access-Control-Allow-Origin: *` غير المشروط.
-  - إضافة Rate Limiting وفحص حجم وصيغة رسائل `PING:` في محرك الـ UDP (منفذ `8081`).
-
-### 3. نظام الدعم عن بُعد (Remote Support System)
-- **طبقة الاتصال المشفر (`RemoteRelayServer.java`):** خادم WebSocket متوافق مع RFC 6455 يعمل عبر **`wss://`** (منفذ `8443`، `TLSv1.3`/`TLSv1.2`) مع التحقق من الفريمات وحدود الحجم ومعدل الإرسال.
-- **منطق الجلسات والموافقات (`RemoteSupportManager.java`):**
-  - تسجيل الأجهزة (Enrollment) عبر توكن استخدام واحد صالح لـ 5 دقائق (`POST /api/remote/enroll-token` ← `POST /api/remote/enroll`).
-  - حفظ بيانات اعتماد الوكيل على جهاز الموظف باستخدام **Windows DPAPI** (`AgentCredentialStore.java`).
-  - **موافقة الموظف الصريحة (Consent):** لا تبدأ أي جلسة مشاهدة أو بث شاشة إلا بعد ضغط الموظف على **Approve** في البوابة.
-- **البث المباشر للشاشة (`ScreenCaptureService.java`):**
-  - التقاط الشاشات المتعددة عبر `java.awt.Robot` وضغطها إلى JPEG (`1280x720`) مع منع التراكم والالتزام بالموافقة.
-- **التحكم عن بُعد بالماوس والكيبورد (`RemoteInputController.java`):**
-  - دورة موافقة منفصلة تماماً للتحكم (`CONTROL_AWAITING_CONSENT` ← `CONTROL_ACTIVE`).
-  - صلاحية مؤقتة للتحكم، وإيقاف فوري بضغطة زر من الموظف (**Stop Control Immediately**)، مع تحرير أي أزرار مضغوطة تلقائياً (`releaseAllPressedKeys()`) عند الفصل أو الإلغاء.
-
-### 4. التكامل مع التذاكر والاعتمادية (Tickets Integration & Reliability)
-- ربط جلسة الدعم عن بُعد برقم التذكرة (`ticketId`) والتحقق من وجود التذكرة وصلاحية المهندس ومطابقة مالك الجهاز.
-- إنهاء أي جلسة دعم عن بُعد وإيقاف التحكم تلقائياً بمجرد حل التذكرة (**Resolve**).
-- معالجة انقطاع الاتصال المفاجئ وتنظيف الجلسات/الأجهزة المعلّقة عند إعادة تشغيل السيرفر (`resetStaleRemoteStatesOnStartup`).
-- دمج أزرار **Remote** وعمود التذكرة والمدة ومؤشر **SCREEN SHARING ACTIVE** داخل واجهة [web/index.html](file:///c:/Users/hp/Desktop/Lab-Tasks%20and%20Their%20Answers/Helpdesk_Chat_Project/web/index.html).
-
-### 5. حزمة الوكيل المستقلة (Standalone Remote Agent Package)
-- مجلد جاهز للنقل على جهاز الموظف: [deployment/OpsDesk-Agent/](file:///c:/Users/hp/Desktop/Lab-Tasks%20and%20Their%20Answers/Helpdesk_Chat_Project/deployment/OpsDesk-Agent/README.md)
-- يحتوي على `lib/opsdesk-agent.jar` و`config/agent.properties` و`start-agent.bat` بدون أي ملفات سيرفر أو مفاتيح خاصة (`opsdesk.p12`).
+## 1. نظرة عامة
+مشروع **OpsDesk** مبني بـ **Java 21 SE** مع قاعدة بيانات **H2** مدمجة وواجهة ويب في `web/index.html`.
+خلال مراحل التطوير الأخيرة تم استكمال الجانب الأمني للنظام وإضافة وحدة الدعم عن بُعد (**Remote Support**) مع حزمة تشغيل مستقلة لجهاز الموظف.
 
 ---
 
-## ثانياً: طريقة التشغيل (خطوة بخطوة)
+## 2. الإضافات والتعديلات الأساسية
 
-### أ) تشغيل السيرفر محلياً للتجربة (Development HTTP Mode)
-1. تأكد من تثبيت **Java 21 LTS**.
-2. شغّل الملف التالي بالضغط المزدوج أو من الـ Terminal:
-   ```bat
-   run_project.bat
-   ```
-3. افتح المتصفح على: `http://localhost:8080`
-   - حسابات افتراضية للتجربة:
-     - **IT_Support:** `admin` / `123`
-     - **Employee:** `user_1` / `123`
+### 2.1 المصادقة والجلسات والصلاحيات
+- **تشفير كلمات المرور (`CryptoUtils.java`, `DatabaseManager.java`):** تخزين كلمات المرور باستخدام `PBKDF2WithHmacSHA256` (`120,000` iteration) مع Salt عشوائي 16 بايت.
+- **إدارة الجلسات (`SessionManager.java`):** إنشاء جلسة بـ Token عشوائي 32 بايت يُرسل في Cookie (`OPSDESK_SESSION`) بخصائص `HttpOnly` و`SameSite=Lax` وصلاحية 30 دقيقة.
+- **حماية الـ APIs (`ApiAuthenticationGuard.java`):**
+  - التحقق من الجلسة في كل مسارات `/api/*` المحمية وإرجاع `401` عند غيابها أو انتهائها.
+  - فرض `X-CSRF-Token` على طلبات `POST / PUT / PATCH / DELETE`.
+  - فصل الصلاحيات بين `Employee` و`IT_Support` من السيرفر، ومنع التسجيل العام (`/api/register`) من إنشاء حسابات دعم فني.
 
----
+### 2.2 تأمين الملفات والشبكة
+- **حماية المسارات (`EnterpriseWebServer.java`):** التحقق من المسار الحقيقي (Canonical Path) في `StaticFileHandler` و`FileDownloadHandler` و`FileUploadHandler` لمنع الوصول خارج المجلد المحدد.
+- **قاعدة البيانات (`DatabaseManager.java`):** قصر H2 Console على `localhost:8082` فقط.
+- **الشبكة:** إزالة `Access-Control-Allow-Origin: *` المفتوح، وتحديد معدل استقبال رسائل `PING:` في محرك UDP (`8081`).
 
-### ب) تشغيل السيرفر على الشبكة المحلية (LAN Production HTTPS + WSS)
-على جهاز السيرفر (مثال: IP `192.168.1.3`):
+### 2.3 وحدة الدعم عن بُعد (Remote Support)
+- **قناة الاتصال (`RemoteRelayServer.java`):** خادم WebSocket (`wss://`) على منفذ `8443` باستخدام `TLSv1.3` / `TLSv1.2`.
+- **التسجيل والموافقات (`RemoteSupportManager.java`):**
+  - إصدار Token تسجيل لمرة واحدة صالح لـ 5 دقائق (`POST /api/remote/enroll-token`).
+  - تشفير بيانات اعتماد الوكيل محلياً عبر **Windows DPAPI** (`AgentCredentialStore.java`).
+  - **موافقة الموظف:** لا يبدأ البث إلا بعد موافقة الموظف على الجلسة، ولا يبدأ التحكم بالماوس أو الكيبورد إلا بموافقة ثانية منفصلة.
+- **البث والتحكم (`ScreenCaptureService.java`, `RemoteInputController.java`):**
+  - التقاط الشاشة بـ `java.awt.Robot` وضغطها بصيغة JPEG (`1280x720`).
+  - تحرير جميع الأزرار المضغوطة تلقائياً (`releaseAllPressedKeys`) عند إنهاء الجلسة أو إلغاء الصلاحية.
+- **الربط مع التذاكر:** ربط الجلسة برقم التذكرة (`ticketId`)، وإغلاق الجلسة تلقائياً عند حل التذكرة، وتنظيف الجلسات المعلّقة عند إعادة تشغيل السيرفر.
 
-1. **إنشاء شهادة السيرفر (`opsdesk.p12`) شاملة للـ IP:**
-   ```bat
-   keytool -genkeypair -alias opsdesk -keyalg RSA -keysize 2048 ^
-     -storetype PKCS12 -keystore opsdesk.p12 ^
-     -dname "CN=OpsDesk-Server, OU=IT, O=OpsDesk, C=EG" ^
-     -ext "SAN=dns:localhost,ip:127.0.0.1,ip:192.168.1.3" -validity 365
-   ```
-2. **تصدير الشهادة العامة فقط وبناء TrustStore للموظف (لا تنسخ `opsdesk.p12` أبداً للموظف):**
-   ```bat
-   keytool -exportcert -alias opsdesk -keystore opsdesk.p12 -rfc -file opsdesk-server.cer
-   keytool -importcert -noprompt -alias opsdesk-server -file opsdesk-server.cer ^
-     -keystore opsdesk-truststore.p12 -storetype PKCS12
-   ```
-3. **ترجمة وتشغيل السيرفر بوضع TLS:**
-   ```bat
-   javac -cp ".;h2.jar;remote-agent" *.java remote-agent\*.java
-   set OPSDESK_KEYSTORE_PATH=opsdesk.p12
-   set OPSDESK_KEYSTORE_PASS=<كلمة_سر_الـKeystore>
-   java -cp ".;h2.jar;remote-agent" EnterpriseWebServer
-   ```
-4. تأكد من فتح المنافذ التالية في **Windows Firewall** على جهاز السيرفر:
-   - `8080/TCP` (HTTPS Portal)
-   - `8443/TCP` (WSS Remote Relay)
+### 2.4 حزمة الوكيل المستقلة (`deployment/OpsDesk-Agent/`)
+مجلد جاهز للنسخ على جهاز الموظف يحتوي فقط على:
+- `lib/opsdesk-agent.jar`
+- `config/agent.properties`
+- `certs/README.md`
+- `start-agent.bat`
 
 ---
 
-### ج) تشغيل الوكيل المستقل على جهاز الموظف (مثال: `192.168.1.6`)
-1. انسخ مجلد `deployment\OpsDesk-Agent` إلى جهاز الموظف (مثلاً `C:\OpsDesk-Agent`).
-2. ضع ملف الشهادة العامة `opsdesk-truststore.p12` في المسار:
-   `C:\OpsDesk-Agent\certs\opsdesk-truststore.p12`
-3. تأكد من إعدادات `C:\OpsDesk-Agent\config\agent.properties`:
-   ```properties
-   serverHost=192.168.1.3
-   httpsPort=8080
-   wsPort=8443
-   truststorePath=certs/opsdesk-truststore.p12
-   devInsecure=false
-   ```
-4. سجّل الدخول في بوابة OpsDesk (`https://192.168.1.3:8080`)، وادخل على تبويب **Remote Support** واضغط **Generate Enrollment Token**.
-5. على جهاز الموظف شغّل:
-   ```bat
-   cd C:\OpsDesk-Agent
-   start-agent.bat --enroll <ENROLLMENT_TOKEN>
-   ```
-   وأدخل كلمة سر الـ TrustStore عند الطلب (أو ضعها في متغير البيئة `OPSDESK_TRUSTSTORE_PASS`).
-6. في المرات القادمة يكفي تشغيل:
-   ```bat
-   start-agent.bat
-   ```
-   وللإيقاف اضغط `Ctrl+C` داخل نافذة الوكيل.
+## 3. طريقة التشغيل
 
----
+### 3.1 تشغيل السيرفر محلياً (للتجربة على نفس الجهاز)
+```bat
+run_project.bat
+```
+ثم افتح المتصفح على `http://localhost:8080`.
+حسابات التجربة الافتراضية: `admin / 123` (دعم فني) و`user_1 / 123` (موظف).
 
-### د) تشغيل الاختبارات الآلية (Automated Tests)
-لتجميع المشروع وتشغيل جميع الاختبارات في مجلد مؤقت نظيف:
+### 3.2 تشغيل السيرفر على الشبكة المحلية (HTTPS + WSS)
+على جهاز السيرفر (مثلاً `192.168.1.3`):
+```bat
+keytool -genkeypair -alias opsdesk -keyalg RSA -keysize 2048 ^
+  -storetype PKCS12 -keystore opsdesk.p12 ^
+  -dname "CN=OpsDesk-Server, OU=IT, O=OpsDesk, C=EG" ^
+  -ext "SAN=dns:localhost,ip:127.0.0.1,ip:192.168.1.3" -validity 365
 
+keytool -exportcert -alias opsdesk -keystore opsdesk.p12 -rfc -file opsdesk-server.cer
+keytool -importcert -noprompt -alias opsdesk-server -file opsdesk-server.cer ^
+  -keystore opsdesk-truststore.p12 -storetype PKCS12
+```
+ثم شغّل السيرفر:
+```bat
+javac -cp ".;h2.jar;remote-agent" *.java remote-agent\*.java
+set OPSDESK_KEYSTORE_PATH=opsdesk.p12
+set OPSDESK_KEYSTORE_PASS=<PASSWORD>
+java -cp ".;h2.jar;remote-agent" EnterpriseWebServer
+```
+تأكد من السماح للمنفذين `8080` و`8443` (TCP) في Windows Firewall.
+
+### 3.3 تشغيل الوكيل على جهاز الموظف (مثلاً `192.168.1.6`)
+1. انسخ `deployment\OpsDesk-Agent` إلى جهاز الموظف (مثلاً `C:\OpsDesk-Agent`).
+2. ضع `opsdesk-truststore.p12` داخل `C:\OpsDesk-Agent\certs\opsdesk-truststore.p12` (لا تنسخ `opsdesk.p12`).
+3. من البوابة (`https://192.168.1.3:8080`) استخرج Enrollment Token من قسم **Remote Support**.
+4. شغّل على جهاز الموظف:
+```bat
+cd C:\OpsDesk-Agent
+start-agent.bat --enroll <ENROLLMENT_TOKEN>
+```
+في المرات التالية يكفي تشغيل `start-agent.bat` فقط، وللإيقاف اضغط `Ctrl+C`.
+
+### 3.4 تشغيل الاختبارات
 ```powershell
 $buildDir = Join-Path $env:TEMP "opsdesk_test_build"
 New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
