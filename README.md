@@ -1,100 +1,139 @@
-# OpsDesk — Enterprise IT Helpdesk & Remote Support Platform
+# OpsDesk — Enterprise IT Helpdesk & Consent-Based Remote Support Platform
 
-OpsDesk is a pure **Java 21 SE** IT Helpdesk, Ticketing, Real-Time Chat, File Sharing, and Consent-Based Remote Support platform backed by an embedded **H2 Relational SQL Database**.
+OpsDesk is a pure **Java 21 Standard Edition** IT Helpdesk, Ticketing, Real-Time Chat, File Sharing, and Consent-Based Remote Support platform backed by an embedded **H2 Relational SQL Database**.
+
+---
+
+## Key Features
+
+- **IT Helpdesk & SLA Ticketing:** Ticket creation, priority levels (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`), SLA breach monitoring, engineer assignment (`Assign`), ticket resolution (`Resolve`), and private per-ticket chat rooms.
+- **Real-Time Team Chat & Secure File Sharing:** Authenticated team messaging and SHA-256 checksum-verified file uploads/downloads with path-traversal protection.
+- **Authentication, Sessions & RBAC:** Salted `PBKDF2WithHmacSHA256` passwords (`120,000` iterations), `HttpOnly` / `SameSite=Lax` cookie sessions (`OPSDESK_SESSION`), per-session `X-CSRF-Token` protection, and server-enforced `Employee` / `IT_Support` roles.
+- **Consent-Based Remote Support:**
+  - Outbound `HTTPS` (`8080`) device enrollment with single-use 5-minute tokens and Windows DPAPI credential storage.
+  - Persistent `WSS` (`8443`, `TLSv1.3`/`TLSv1.2`) RFC 6455 WebSocket relay.
+  - Live multi-monitor screen viewing (`1280x720` JPEG) and bounded remote mouse/keyboard control (`java.awt.Robot`).
+  - Separate explicit employee consent for viewing and remote control, instant revocation, and automatic session termination when a linked ticket is resolved.
+- **Standalone Windows Remote Agent:** Self-contained deployable package in [`deployment/OpsDesk-Agent/`](deployment/OpsDesk-Agent/) requiring only Java 21 LTS on employee workstations.
 
 ---
 
 ## Architecture Overview
 
-- **Core Server (`EnterpriseWebServer.java`)**: Native `com.sun.net.httpserver` (`HttpsServer` / `HttpServer`) with `ThreadPoolExecutor` (16 threads), static web UI (`web/index.html`), REST APIs, and UDP latency heartbeat engine (port `8081`).
-- **Authentication & Security (`SessionManager.java`, `ApiAuthenticationGuard.java`, `CryptoUtils.java`)**:
-  - Salted `PBKDF2WithHmacSHA256` password hashing (`120,000` iterations).
-  - `HttpOnly`, `SameSite=Lax` cookie sessions (`OPSDESK_SESSION`), per-session `X-CSRF-Token` validation, and server-side RBAC (`Employee`, `IT_Support`).
-  - Canonical path-traversal protection on static and file upload/download handlers.
-- **Database (`DatabaseManager.java`)**: Embedded H2 SQL (`opsdesk_db`), localhost-only H2 Console on port `8082`, and automatic startup cleanup of stale remote session/device states.
-- **Remote Support Control & Relay (`RemoteSupportManager.java`, `RemoteRelayServer.java`)**:
-  - Pure Java 21 RFC 6455 `wss://` WebSocket relay on port `8443` (`TLSv1.3`/`TLSv1.2`).
-  - Explicit employee consent lifecycle for both screen viewing (`SESSION_REQUEST` → `AWAITING_CONSENT` → `ACTIVE`) and remote mouse/keyboard control (`CONTROL_AWAITING_CONSENT` → `CONTROL_ACTIVE`).
-  - Ticket-linked remote sessions (`ticketId`), automatic session termination on ticket resolution, and full remote audit logging.
-- **Standalone Remote Agent (`remote-agent/`, packaged in `deployment/OpsDesk-Agent/`)**:
-  - Windows-ready Java 21 agent with Windows DPAPI credential protection (`AgentCredentialStore`), multi-monitor `Robot` JPEG streaming (`ScreenCaptureService`), and bounded `Robot` input execution (`RemoteInputController`).
+```mermaid
+flowchart LR
+    Browser["Web Portal (Employee / IT_Support)"] -->|HTTPS :8080 + Cookie + CSRF| Server["EnterpriseWebServer (Java 21)"]
+    Server --> Auth["SessionManager & ApiAuthenticationGuard"]
+    Server --> RSM["RemoteSupportManager"]
+    Server --> DB["DatabaseManager (H2 SQL)"]
+    Agent["Standalone RemoteAgent (Employee PC)"] -->|HTTPS :8080 Enrollment| Server
+    Agent <-->|WSS :8443 TLS| Relay["RemoteRelayServer (RFC 6455)"]
+    Relay <--> RSM
+```
+
+For detailed sequence diagrams and module breakdowns, see [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md).
 
 ---
 
-## Technologies Used
+## Technology Stack
 
-- **Runtime:** OpenJDK 21 LTS (Zero external server/agent frameworks)
-- **Database:** H2 Database Engine (`h2.jar` 2.2.224)
-- **Transport Security:** TLS (`HTTPS` on `8080`, `WSS` on `8443`)
-- **Frontend:** Tailwind CSS + Vanilla JavaScript (`web/index.html`)
+- **Backend & Relay:** Java 21 SE (`com.sun.net.httpserver.HttpsServer`, `javax.net.ssl.SSLServerSocket`, `java.net.http.HttpClient`) — zero external server frameworks
+- **Database:** Embedded H2 Relational SQL Database (`h2.jar` 2.2.224)
+- **Remote Agent:** Java 21 SE (`java.awt.Robot` capture/input, Windows DPAPI via PowerShell `ProtectedData`)
+- **Frontend:** HTML5, Tailwind CSS, Vanilla JavaScript ([web/index.html](web/index.html))
 
 ---
 
-## Running the Server
+## Quick Start (Server)
 
-### Development Mode (Local HTTP)
+### Prerequisites
+- **OpenJDK / Java 21 LTS** (64-bit)
+- Windows 10/11 (for Windows DPAPI agent credential storage)
+
+### 1. Local Development Mode (HTTP)
 ```bat
 run_project.bat
 ```
-Or manually:
+Or compile and run manually:
 ```bat
 javac -cp ".;h2.jar;remote-agent" *.java remote-agent\*.java
 java -Dopsdesk.dev.insecureHttp=true -cp ".;h2.jar;remote-agent" EnterpriseWebServer
 ```
 
-### Production / LAN Mode (HTTPS + WSS)
-See [docs/DEPLOYMENT_AND_SECURITY.md](docs/DEPLOYMENT_AND_SECURITY.md) for generating the server PKCS12 keystore (`opsdesk.p12`), exporting the public TrustStore for employee PCs, and starting with TLS enabled.
+### 2. Production / LAN Mode (HTTPS + WSS)
+1. Generate a PKCS12 server keystore (`opsdesk.p12`) with a SAN matching your server IP (e.g. `192.168.1.3`):
+   ```bat
+   keytool -genkeypair -alias opsdesk -keyalg RSA -keysize 2048 ^
+     -storetype PKCS12 -keystore opsdesk.p12 ^
+     -dname "CN=OpsDesk-Server, OU=IT, O=OpsDesk, C=EG" ^
+     -ext "SAN=dns:localhost,ip:127.0.0.1,ip:192.168.1.3" -validity 365
+   ```
+2. Start the server with TLS environment variables:
+   ```bat
+   set OPSDESK_KEYSTORE_PATH=opsdesk.p12
+   set OPSDESK_KEYSTORE_PASS=<YOUR_KEYSTORE_PASSWORD>
+   java -cp ".;h2.jar;remote-agent" EnterpriseWebServer
+   ```
 
-- **Web Portal:** `https://<SERVER_IP>:8080`
-- **WSS Relay:** `wss://<SERVER_IP>:8443`
-- **H2 Console (localhost only):** `http://localhost:8082`
+See [docs/setup/SERVER_AND_AGENT_SETUP.md](docs/setup/SERVER_AND_AGENT_SETUP.md) for firewall and TrustStore setup details.
 
 ---
 
-## Standalone Remote Agent (`deployment/OpsDesk-Agent/`)
+## Standalone Remote Agent Deployment
 
-1. Export **only** the server's public X.509 certificate into `certs/opsdesk-truststore.p12` on the employee PC (never copy `opsdesk.p12`).
-2. Verify `deployment/OpsDesk-Agent/config/agent.properties` (`serverHost`, `httpsPort`, `wsPort`, `devInsecure=false`).
-3. Log in to the OpsDesk portal as an authenticated user and generate a **single-use 5-minute Enrollment Token** under **Remote Support**.
-4. On the employee PC, run:
+The standalone agent package lives in [`deployment/OpsDesk-Agent/`](deployment/OpsDesk-Agent/) and contains **only** the agent JAR (`lib/opsdesk-agent.jar`), `config/agent.properties`, `start-agent.bat`, `certs/README.md`, `README.md`, and `VERSION`.
+
+### Employee Enrollment & Consent Workflow
+1. On the IT Support server, export **only** the public X.509 certificate into `opsdesk-truststore.p12` (never copy `opsdesk.p12`) and place it at `deployment/OpsDesk-Agent/certs/opsdesk-truststore.p12`.
+2. Log in to the OpsDesk web portal (`https://<SERVER_IP>:8080`), open **Remote Support**, and generate a **single-use 5-minute Enrollment Token**.
+3. On the employee PC, run:
    ```bat
    cd deployment\OpsDesk-Agent
    start-agent.bat --enroll <ENROLLMENT_TOKEN>
    ```
    Enter the TrustStore password when prompted (or set `OPSDESK_TRUSTSTORE_PASS` locally).
-5. Subsequent launches only require `start-agent.bat`.
-
-### How Employee Consent Works
-- An `IT_Support` engineer requests a remote session (optionally linked to a ticket).
-- The employee must explicitly click **Approve** in the OpsDesk portal before screen streaming can start.
-- Remote mouse/keyboard control requires a **second, separate** employee approval (`Approve Control`), expires automatically, and can be revoked immediately via **Stop Control Immediately** or **Disconnect**.
+4. **Viewing & Control Consent:**
+   - When `IT_Support` requests a session (optionally linked to a ticket), the employee must click **Approve** before screen streaming can start.
+   - Remote mouse/keyboard control requires a **second** explicit approval (**Approve Control**), expires automatically, and can be halted immediately via **Stop Control Immediately** or **Disconnect**.
 
 ---
 
-## Running Tests
+## Testing
 
-Compile all sources and tests into a temporary build directory (or workspace):
+Compile all sources and tests into a temporary build directory and run the suites:
+
 ```powershell
-javac -cp ".;h2.jar;remote-agent" *.java remote-agent\*.java tests\*.java
+$buildDir = Join-Path $env:TEMP "opsdesk_test_build"
+New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
+javac --release 21 -cp ".;h2.jar;remote-agent" -d $buildDir *.java remote-agent\*.java tests\*.java
+
+java -cp "$buildDir;h2.jar" Phase1AuthTest
+java -cp "$buildDir;h2.jar" Phase121ApiAuthTest
+java -cp "$buildDir;h2.jar" Phase122RbacTest
+java -cp "$buildDir;h2.jar" Phase13SecurityHardeningTest
+java -cp "$buildDir;h2.jar" Phase2RemoteCommunicationTest
+java -cp "$buildDir;h2.jar" Phase3ScreenStreamingTest
+java -cp "$buildDir;h2.jar" Phase4RemoteInputTest
+java -cp "$buildDir;h2.jar" Phase5IntegrationTest
+java -cp "$buildDir;h2.jar" StandaloneAgentPackageTest
 ```
-Run each verification suite:
-```powershell
-java -cp ".;h2.jar;remote-agent;tests" Phase1AuthTest
-java -cp ".;h2.jar;remote-agent;tests" Phase121ApiAuthTest
-java -cp ".;h2.jar;remote-agent;tests" Phase122RbacTest
-java -cp ".;h2.jar;remote-agent;tests" Phase13SecurityHardeningTest
-java -cp ".;h2.jar;remote-agent;tests" Phase2RemoteCommunicationTest
-java -cp ".;h2.jar;remote-agent;tests" Phase3ScreenStreamingTest
-java -cp ".;h2.jar;remote-agent;tests" Phase4RemoteInputTest
-java -cp ".;h2.jar;remote-agent;tests" Phase5IntegrationTest
-java -cp ".;h2.jar;remote-agent;tests" StandaloneAgentPackageTest
-```
+
+See [docs/testing/TESTING_GUIDE.md](docs/testing/TESTING_GUIDE.md) and [docs/security/SECURITY_MODEL.md](docs/security/SECURITY_MODEL.md) for full details.
 
 ---
 
-## Additional Documentation
+## Current Limitations & Roadmap
 
-- [Deployment & Security Guide](docs/DEPLOYMENT_AND_SECURITY.md)
-- [Standalone Agent README](deployment/OpsDesk-Agent/README.md)
-- [Phase 0–5 Engineering Reports](research/remote-support/)
-- [Project Documentation PDF](OpsDesk_Project_Documentation.pdf)
+- **Current Limitations:**
+  - Two-machine physical LAN validation (`192.168.1.3` ↔ `192.168.1.6`) is pending live execution; all automated tests currently validate over `127.0.0.1` loopback.
+  - `AgentCredentialStore` uses Windows DPAPI and therefore targets Windows employee workstations.
+- **Planned Improvements:**
+  - Automated physical LAN smoke-test checklist.
+  - Optional Linux/macOS keychain backend for cross-platform `AgentCredentialStore`.
+  - Configurable screen-stream quality/FPS presets in the web viewer.
+
+---
+
+## License
+
+Licensed under the [MIT License](LICENSE).

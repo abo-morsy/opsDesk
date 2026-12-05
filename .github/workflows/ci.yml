@@ -1,0 +1,49 @@
+name: OpsDesk CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Build server, remote agent, and tests
+        shell: pwsh
+        run: |
+          $buildDir = Join-Path $env:RUNNER_TEMP "opsdesk_ci_build"
+          New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
+          javac --release 21 -cp ".;h2.jar;remote-agent" -d $buildDir *.java remote-agent\*.java tests\*.java
+
+      - name: Run core security and integration suites
+        shell: pwsh
+        run: |
+          $buildDir = Join-Path $env:RUNNER_TEMP "opsdesk_ci_build"
+          $suites = @(
+            "Phase1AuthTest",
+            "Phase121ApiAuthTest",
+            "Phase122RbacTest",
+            "Phase13SecurityHardeningTest",
+            "Phase2RemoteCommunicationTest",
+            "Phase3ScreenStreamingTest",
+            "Phase4RemoteInputTest",
+            "Phase5IntegrationTest",
+            "StandaloneAgentPackageTest"
+          )
+          foreach ($s in $suites) {
+            Write-Host "=== Running $s ==="
+            java -cp "$buildDir;h2.jar" $s
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
