@@ -22,6 +22,8 @@ META-INF/
 # Agent runtime data directories
 remote-agent-data/
 deployment/OpsDesk-Agent/data/
+OpsDesk-Employee-Bundle/
+OpsDesk-Employee-Bundle.zip
 
 # Storage directories contents
 server_storage/*
