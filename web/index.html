@@ -83,10 +83,23 @@
           <input id="regPass" type="password" placeholder="password" class="w-full bg-surface-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500 transition">
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1">Role</label>
-          <select id="regRole" class="w-full bg-surface-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500 transition">
-            <option value="Employee">Employee</option>
-          </select>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Account Type</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <label class="flex items-start gap-2 p-2.5 rounded-lg bg-surface-950 border border-slate-700 hover:border-blue-500 cursor-pointer transition">
+              <input type="radio" name="regRoleChoice" value="EMPLOYEE" checked class="mt-0.5 accent-blue-500">
+              <div>
+                <div class="text-xs font-semibold text-white">Employee</div>
+                <div class="text-[10px] text-slate-400 leading-snug">Request technical support and manage personal tickets.</div>
+              </div>
+            </label>
+            <label class="flex items-start gap-2 p-2.5 rounded-lg bg-surface-950 border border-slate-700 hover:border-purple-500 cursor-pointer transition">
+              <input type="radio" name="regRoleChoice" value="IT_SUPPORT" class="mt-0.5 accent-purple-500">
+              <div>
+                <div class="text-xs font-semibold text-white">IT Support</div>
+                <div class="text-[10px] text-slate-400 leading-snug">Handle incidents and provide technical assistance. <span class="text-amber-400">(Requires Admin approval)</span></div>
+              </div>
+            </label>
+          </div>
         </div>
         <button onclick="submitRegister()" class="w-full mt-2 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition">
           Create Account
@@ -184,6 +197,27 @@
             <button onclick="switchView('remote')" id="navRemote" class="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition text-slate-400 hover:bg-slate-800/60 hover:text-slate-200">
               <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
               <span>Remote Support</span>
+            </button>
+            <button onclick="switchView('profile')" id="navProfile" class="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition text-slate-400 hover:bg-slate-800/60 hover:text-slate-200">
+              <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+              <span>My Profile</span>
+            </button>
+          </nav>
+        </div>
+
+        <div id="adminNavSection" class="hidden">
+          <div class="text-[10px] font-semibold text-amber-400 uppercase tracking-wider px-2.5 mb-1.5">
+            Administration
+          </div>
+          <nav class="space-y-0.5">
+            <button onclick="switchView('users')" id="navUsers" class="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition text-slate-400 hover:bg-slate-800/60 hover:text-slate-200">
+              <span>User Management</span>
+            </button>
+            <button onclick="switchView('audit')" id="navAudit" class="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition text-slate-400 hover:bg-slate-800/60 hover:text-slate-200">
+              <span>Audit Logs</span>
+            </button>
+            <button onclick="switchView('settings')" id="navSettings" class="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition text-slate-400 hover:bg-slate-800/60 hover:text-slate-200">
+              <span>System Settings</span>
             </button>
           </nav>
         </div>
@@ -490,6 +524,118 @@
         </div>
       </section>
 
+      <!-- ================= VIEW: ADMIN USER MANAGEMENT ================= -->
+      <section id="viewUsers" class="hidden flex-1 overflow-y-auto p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div>
+            <h2 class="text-sm font-semibold text-white">User & Role Management</h2>
+            <p class="text-[11px] text-slate-400">Create accounts, assign ADMIN / IT_SUPPORT / EMPLOYEE roles, disable users, or reset passwords.</p>
+          </div>
+          <button onclick="fetchAdminUsers()" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 rounded border border-slate-700">Refresh</button>
+        </div>
+        <div class="bg-surface-900 border border-slate-800 rounded-lg p-3.5 flex flex-wrap items-center gap-2 text-xs">
+          <input id="adminNewUsername" placeholder="Username" class="bg-surface-950 border border-slate-700 rounded px-2.5 py-1 text-slate-200 w-36">
+          <input id="adminNewPassword" type="password" placeholder="Password" class="bg-surface-950 border border-slate-700 rounded px-2.5 py-1 text-slate-200 w-36">
+          <select id="adminNewRole" class="bg-surface-950 border border-slate-700 rounded px-2.5 py-1 text-slate-200">
+            <option value="EMPLOYEE">EMPLOYEE</option>
+            <option value="IT_SUPPORT">IT_SUPPORT</option>
+            <option value="ADMIN">ADMIN</option>
+          </select>
+          <button onclick="adminCreateUser()" class="px-3 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded font-medium">+ Create User</button>
+        </div>
+        <div class="bg-surface-900 border border-amber-800/70 rounded-lg overflow-hidden">
+          <div class="px-4 py-2 border-b border-slate-800 flex items-center justify-between">
+            <span class="text-[11px] font-semibold text-amber-300">Pending IT Support Requests</span>
+            <button onclick="fetchPendingRoleRequests()" class="text-[10px] text-slate-400 hover:text-white underline">Refresh</button>
+          </div>
+          <table class="w-full text-left text-xs">
+            <thead class="bg-surface-950 text-slate-400 uppercase text-[10px] font-semibold border-b border-slate-800">
+              <tr>
+                <th class="py-2 px-3.5">Applicant</th>
+                <th class="py-2 px-3.5">Requested Role</th>
+                <th class="py-2 px-3.5">Requested At</th>
+                <th class="py-2 px-3.5">Status</th>
+                <th class="py-2 px-3.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="pendingRoleRequestsBody" class="divide-y divide-slate-800/80"></tbody>
+          </table>
+        </div>
+        <div class="bg-surface-900 border border-slate-800 rounded-lg overflow-hidden">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-surface-950 text-slate-400 uppercase text-[10px] font-semibold border-b border-slate-800">
+              <tr>
+                <th class="py-2 px-3.5">Username</th>
+                <th class="py-2 px-3.5">Role</th>
+                <th class="py-2 px-3.5">Status</th>
+                <th class="py-2 px-3.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="adminUsersBody" class="divide-y divide-slate-800/80"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================= VIEW: ADMIN AUDIT LOGS ================= -->
+      <section id="viewAudit" class="hidden flex-1 overflow-y-auto p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Security Audit Logs</h2>
+            <p class="text-[11px] text-slate-400">Logins, role changes, account disables, password resets, unauthorized access, and setting changes.</p>
+          </div>
+          <button onclick="fetchAdminAuditLogs()" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 rounded border border-slate-700">Refresh</button>
+        </div>
+        <div class="bg-surface-900 border border-slate-800 rounded-lg overflow-hidden">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-surface-950 text-slate-400 uppercase text-[10px] font-semibold border-b border-slate-800">
+              <tr>
+                <th class="py-2 px-3">Event</th>
+                <th class="py-2 px-3">Actor</th>
+                <th class="py-2 px-3">Role</th>
+                <th class="py-2 px-3">Target</th>
+                <th class="py-2 px-3">Outcome</th>
+                <th class="py-2 px-3">Details</th>
+              </tr>
+            </thead>
+            <tbody id="adminAuditBody" class="divide-y divide-slate-800/80"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================= VIEW: ADMIN SYSTEM SETTINGS ================= -->
+      <section id="viewSettings" class="hidden flex-1 overflow-y-auto p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div>
+            <h2 class="text-sm font-semibold text-white">System & SLA Settings</h2>
+            <p class="text-[11px] text-slate-400">ADMIN-only platform configuration and SLA thresholds.</p>
+          </div>
+          <button onclick="fetchAdminSettings()" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 rounded border border-slate-700">Refresh</button>
+        </div>
+        <div id="adminSettingsContainer" class="space-y-2 text-xs"></div>
+      </section>
+
+      <!-- ================= VIEW: MY PROFILE ================= -->
+      <section id="viewProfile" class="hidden flex-1 overflow-y-auto p-5 space-y-4">
+        <div class="border-b border-slate-800 pb-3">
+          <h2 class="text-sm font-semibold text-white">My Profile</h2>
+          <p class="text-[11px] text-slate-400">View your server-verified role and update personal contact details.</p>
+        </div>
+        <div class="bg-surface-900 border border-slate-800 rounded-lg p-4 max-w-md space-y-3 text-xs">
+          <div><span class="text-slate-400">Username:</span> <span id="profUsername" class="font-mono text-white ml-1"></span></div>
+          <div><span class="text-slate-400">Role:</span> <span id="profRole" class="font-mono text-blue-300 ml-1"></span></div>
+          <div>
+            <label class="block text-slate-400 mb-1">Display Name</label>
+            <input id="profDisplayName" class="w-full bg-surface-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Email</label>
+            <input id="profEmail" class="w-full bg-surface-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200">
+          </div>
+          <button onclick="saveMyProfile()" class="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded font-medium">Save Profile</button>
+          <span id="profSaveMsg" class="text-emerald-400 ml-2"></span>
+        </div>
+      </section>
+
     </main>
   </div>
 
@@ -536,11 +682,20 @@
     let ticketsCache = [];
     let currentPrivateTicketId = null;
 
+    function isAdmin() {
+      return (currentRole || '').toUpperCase() === 'ADMIN';
+    }
+    function isStaff() {
+      const r = (currentRole || '').toUpperCase();
+      return r === 'ADMIN' || r === 'IT_SUPPORT';
+    }
+
     function switchView(viewName) {
       activeView = viewName;
-      ['chat', 'tickets', 'private', 'vault', 'metrics', 'remote'].forEach(v => {
+      ['chat', 'tickets', 'private', 'vault', 'metrics', 'remote', 'users', 'audit', 'settings', 'profile'].forEach(v => {
         const viewEl = document.getElementById('view' + v.charAt(0).toUpperCase() + v.slice(1));
         const navEl = document.getElementById('nav' + v.charAt(0).toUpperCase() + v.slice(1));
+        if (!viewEl || !navEl) return;
         if (v === viewName) {
           viewEl.classList.remove('hidden');
           navEl.className = "w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition bg-slate-800 text-white";
@@ -551,6 +706,10 @@
       });
       if (viewName === 'tickets') renderTicketsTable();
       if (viewName === 'remote') { fetchRemoteDevices(); fetchRemoteSessions(); }
+      if (viewName === 'users' && isAdmin()) fetchAdminUsers();
+      if (viewName === 'audit' && isAdmin()) fetchAdminAuditLogs();
+      if (viewName === 'settings' && isAdmin()) fetchAdminSettings();
+      if (viewName === 'profile') fetchMyProfile();
     }
 
     function switchAuthTab(tab) {
@@ -605,7 +764,8 @@
     async function submitRegister() {
       const u = document.getElementById('regUser').value.trim();
       const p = document.getElementById('regPass').value.trim();
-      const r = document.getElementById('regRole').value;
+      const selected = document.querySelector('input[name="regRoleChoice"]:checked');
+      const r = selected ? selected.value : 'EMPLOYEE';
       if (!u || !p) return alert('Fill in fields.');
 
       try {
@@ -616,7 +776,9 @@
         });
         const data = await res.json();
         if (data.status === 'OK') {
-          alert('Account created. Please sign in.');
+          alert(data.approvalStatus === 'PENDING'
+            ? (data.message || 'Your IT Support registration request is pending Admin approval.')
+            : 'Account created. Please sign in.');
           document.getElementById('loginUser').value = u;
           document.getElementById('loginPass').value = p;
           switchAuthTab('signin');
@@ -634,13 +796,23 @@
       document.getElementById('userAvatar').innerText = currentUser.charAt(0).toUpperCase();
       
       const roleBadge = document.getElementById('userRoleBadge');
-      if (currentRole === 'IT_Support') {
+      const upperRole = (currentRole || '').toUpperCase();
+      if (upperRole === 'ADMIN') {
+        roleBadge.innerText = 'ADMIN';
+        roleBadge.className = 'text-[10px] text-amber-400 font-semibold';
+      } else if (upperRole === 'IT_SUPPORT') {
         roleBadge.innerText = 'IT Support';
         roleBadge.className = 'text-[10px] text-purple-400 font-medium';
       } else {
         roleBadge.innerText = 'Employee';
         roleBadge.className = 'text-[10px] text-blue-400 font-medium';
       }
+
+      // Role-specific navigation visibility (UX only; server strictly enforces RBAC)
+      const adminSec = document.getElementById('adminNavSection');
+      if (adminSec) adminSec.classList.toggle('hidden', !isAdmin());
+      const navMetrics = document.getElementById('navMetrics');
+      if (navMetrics) navMetrics.classList.toggle('hidden', !isStaff());
 
       startPollingEngines();
     }
@@ -836,7 +1008,7 @@
             ${t.status === 'RESOLVED' ? '-' : (t.remainingSeconds + 's')}
           </td>
           <td class="py-2.5 px-3.5 text-right space-x-1 whitespace-nowrap">
-            ${currentRole === 'IT_Support' && t.status !== 'RESOLVED' ? `
+            ${isStaff() && t.status !== 'RESOLVED' ? `
               <button onclick="claimTicket(${t.id})" class="px-2 py-0.5 bg-blue-600 hover:bg-blue-500 text-white rounded text-[10px] font-medium transition">Assign</button>
               <button onclick="startRemoteForTicket(${t.id}, '${escapeHtml(t.creator)}')" class="px-2 py-0.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded text-[10px] font-medium transition">Remote</button>
               <button onclick="resolveTicket(${t.id})" class="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[10px] font-medium transition">Resolve</button>
@@ -1044,7 +1216,7 @@
             <td class="py-2 px-3.5 text-slate-400">${escapeHtml(d.ownerUsername)}</td>
             <td class="py-2 px-3.5">${d.isRevoked ? '<span class="text-rose-400">REVOKED</span>' : (online ? '<span class="text-emerald-400">ONLINE</span>' : '<span class="text-slate-500">OFFLINE</span>')}</td>
             <td class="py-2 px-3.5 text-right space-x-1">
-              ${currentRole === 'IT_Support' && online ? `<button onclick="requestRemoteSession('${escapeHtml(d.deviceId)}')" class="px-2 py-0.5 bg-blue-600 hover:bg-blue-500 text-white rounded text-[10px]">Request</button>` : ''}
+              ${isStaff() && online ? `<button onclick="requestRemoteSession('${escapeHtml(d.deviceId)}')" class="px-2 py-0.5 bg-blue-600 hover:bg-blue-500 text-white rounded text-[10px]">Request</button>` : ''}
               ${!d.isRevoked ? `<button onclick="revokeRemoteDevice('${escapeHtml(d.deviceId)}')" class="px-2 py-0.5 bg-rose-700 hover:bg-rose-600 text-white rounded text-[10px]">Revoke</button>` : ''}
             </td>`;
           tbody.appendChild(tr);
@@ -1122,7 +1294,7 @@
                 <button onclick="answerConsent('${escapeHtml(s.sessionId)}','ACCEPT')" class="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[10px]">Approve</button>
                 <button onclick="answerConsent('${escapeHtml(s.sessionId)}','REJECT')" class="px-2 py-0.5 bg-rose-600 hover:bg-rose-500 text-white rounded text-[10px]">Reject</button>
               ` : ''}
-              ${currentRole === 'IT_Support' && s.state === 'ACTIVE' ? `
+              ${isStaff() && s.state === 'ACTIVE' ? `
                 <button onclick="openScreenViewer('${escapeHtml(s.sessionId)}','${escapeHtml(s.deviceId)}')" class="px-2 py-0.5 bg-blue-600 hover:bg-blue-500 text-white rounded text-[10px]">View Screen</button>
               ` : ''}
               ${canDisconnect ? `<button onclick="disconnectRemoteSession('${escapeHtml(s.sessionId)}')" class="px-2 py-0.5 bg-slate-700 hover:bg-slate-600 text-white rounded text-[10px]">Disconnect</button>` : ''}
@@ -1406,6 +1578,182 @@
         sendControlInput({ type: 'KEY_UP', keyCode: e.keyCode });
       });
     })();
+
+    // ================== 3-ROLE RBAC: ADMIN & PROFILE JS ==================
+    async function fetchMyProfile() {
+      const res = await fetch('/api/profile', { credentials: 'same-origin' });
+      if (handleUnauthorizedResponse(res)) return;
+      const p = await res.json();
+      document.getElementById('profUsername').innerText = p.username || '';
+      document.getElementById('profRole').innerText = p.role || '';
+      document.getElementById('profDisplayName').value = p.displayName || '';
+      document.getElementById('profEmail').value = p.email || '';
+    }
+
+    async function saveMyProfile() {
+      const res = await fetch('/api/profile', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
+        body: JSON.stringify({
+          displayName: document.getElementById('profDisplayName').value,
+          email: document.getElementById('profEmail').value
+        })
+      });
+      if (handleUnauthorizedResponse(res)) return;
+      document.getElementById('profSaveMsg').innerText = res.ok ? 'Saved!' : 'Error';
+    }
+
+    async function fetchAdminUsers() {
+      fetchPendingRoleRequests();
+      const res = await fetch('/api/admin/users', { credentials: 'same-origin' });
+      if (handleUnauthorizedResponse(res) || !res.ok) return;
+      const list = await res.json();
+      const tbody = document.getElementById('adminUsersBody');
+      tbody.innerHTML = '';
+      list.forEach(u => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-2 px-3.5 font-mono text-slate-200">${escapeHtml(u.username)}</td>
+          <td class="py-2 px-3.5">
+            <select onchange="adminChangeRole('${escapeHtml(u.username)}', this.value)" class="bg-surface-950 border border-slate-700 rounded px-1.5 py-0.5 text-[11px] text-slate-200">
+              <option value="EMPLOYEE" ${u.role === 'EMPLOYEE' ? 'selected' : ''}>EMPLOYEE</option>
+              <option value="IT_SUPPORT" ${u.role === 'IT_SUPPORT' ? 'selected' : ''}>IT_SUPPORT</option>
+              <option value="ADMIN" ${u.role === 'ADMIN' ? 'selected' : ''}>ADMIN</option>
+            </select>
+          </td>
+          <td class="py-2 px-3.5">${u.isActive ? '<span class="text-emerald-400">ACTIVE</span>' : '<span class="text-rose-400">DISABLED</span>'}</td>
+          <td class="py-2 px-3.5 text-right space-x-1">
+            <button onclick="adminToggleUser('${escapeHtml(u.username)}', ${!u.isActive})" class="px-2 py-0.5 bg-slate-700 hover:bg-slate-600 text-white rounded text-[10px]">${u.isActive ? 'Disable' : 'Enable'}</button>
+            <button onclick="adminResetPassword('${escapeHtml(u.username)}')" class="px-2 py-0.5 bg-amber-700 hover:bg-amber-600 text-white rounded text-[10px]">Reset Pwd</button>
+          </td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function fetchPendingRoleRequests() {
+      const res = await fetch('/api/admin/role-requests', { credentials: 'same-origin' });
+      if (handleUnauthorizedResponse(res) || !res.ok) return;
+      const list = await res.json();
+      const tbody = document.getElementById('pendingRoleRequestsBody');
+      if (!tbody) return;
+      tbody.innerHTML = list.length ? '' : '<tr><td colspan="5" class="py-3 text-center text-slate-500">No pending IT Support requests.</td></tr>';
+      list.forEach(req => {
+        const dt = req.requestedAt ? new Date(req.requestedAt).toLocaleString() : '-';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-2 px-3.5 font-mono text-slate-200">${escapeHtml(req.username)}</td>
+          <td class="py-2 px-3.5 font-mono text-purple-300">${escapeHtml(req.requestedRole || 'IT_SUPPORT')}</td>
+          <td class="py-2 px-3.5 text-slate-400">${escapeHtml(dt)}</td>
+          <td class="py-2 px-3.5"><span class="px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800 text-[10px]">${escapeHtml(req.approvalStatus)}</span></td>
+          <td class="py-2 px-3.5 text-right space-x-1">
+            <button onclick="adminReviewRoleRequest('${escapeHtml(req.username)}','APPROVE')" class="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[10px]">Approve</button>
+            <button onclick="adminReviewRoleRequest('${escapeHtml(req.username)}','REJECT')" class="px-2 py-0.5 bg-rose-600 hover:bg-rose-500 text-white rounded text-[10px]">Reject</button>
+          </td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function adminReviewRoleRequest(username, decision) {
+      const res = await fetch('/api/admin/role-requests/review', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
+        body: JSON.stringify({ username, decision })
+      });
+      if (!handleUnauthorizedResponse(res)) {
+        fetchAdminUsers();
+      }
+    }
+
+    async function adminCreateUser() {
+      const username = document.getElementById('adminNewUsername').value.trim();
+      const password = document.getElementById('adminNewPassword').value.trim();
+      const role = document.getElementById('adminNewRole').value;
+      const res = await fetch('/api/admin/users', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
+        body: JSON.stringify({ username, password, role })
+      });
+      if (!handleUnauthorizedResponse(res)) {
+        document.getElementById('adminNewUsername').value = '';
+        document.getElementById('adminNewPassword').value = '';
+        fetchAdminUsers();
+      }
+    }
+
+    async function adminChangeRole(username, role) {
+      await fetch('/api/admin/users/role', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
+        body: JSON.stringify({ username, role })
+      });
+      fetchAdminUsers();
+    }
+
+    async function adminToggleUser(username, active) {
+      await fetch('/api/admin/users/status', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
+        body: JSON.stringify({ username, active: String(active) })
+      });
+      fetchAdminUsers();
+    }
+
+    async function adminResetPassword(username) {
+      const newPassword = prompt('Enter new password for ' + username + ':');
+      if (!newPassword) return;
+      await fetch('/api/admin/users/reset-password', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
+        body: JSON.stringify({ username, newPassword })
+      });
+      fetchAdminUsers();
+    }
+
+    async function fetchAdminAuditLogs() {
+      const res = await fetch('/api/admin/audit-logs', { credentials: 'same-origin' });
+      if (handleUnauthorizedResponse(res) || !res.ok) return;
+      const list = await res.json();
+      const tbody = document.getElementById('adminAuditBody');
+      tbody.innerHTML = '';
+      list.forEach(ev => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-1.5 px-3 font-mono text-blue-300">${escapeHtml(ev.eventType)}</td>
+          <td class="py-1.5 px-3 text-slate-200">${escapeHtml(ev.actorUsername || '-')}</td>
+          <td class="py-1.5 px-3 text-slate-400">${escapeHtml(ev.actorRole || '-')}</td>
+          <td class="py-1.5 px-3 font-mono text-slate-300">${escapeHtml(ev.targetResource || '-')}</td>
+          <td class="py-1.5 px-3 ${ev.outcome === 'DENIED' ? 'text-rose-400' : 'text-emerald-400'}">${escapeHtml(ev.outcome)}</td>
+          <td class="py-1.5 px-3 text-slate-400">${escapeHtml(ev.details || '')}</td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function fetchAdminSettings() {
+      const res = await fetch('/api/admin/settings', { credentials: 'same-origin' });
+      if (handleUnauthorizedResponse(res) || !res.ok) return;
+      const obj = await res.json();
+      const box = document.getElementById('adminSettingsContainer');
+      box.innerHTML = '';
+      Object.entries(obj).forEach(([k, v]) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2 bg-surface-900 border border-slate-800 rounded p-2.5';
+        row.innerHTML = `
+          <span class="font-mono text-slate-300 w-56">${escapeHtml(k)}</span>
+          <input id="set_${escapeHtml(k)}" value="${escapeHtml(v)}" class="bg-surface-950 border border-slate-700 rounded px-2 py-1 text-slate-200 w-32">
+          <button onclick="saveAdminSetting('${escapeHtml(k)}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded">Save</button>`;
+        box.appendChild(row);
+      });
+    }
+
+    async function saveAdminSetting(key) {
+      const val = document.getElementById('set_' + key).value;
+      await fetch('/api/admin/settings', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
+        body: JSON.stringify({ key, value: val })
+      });
+      fetchAdminSettings();
+    }
   </script>
 </body>
 </html>

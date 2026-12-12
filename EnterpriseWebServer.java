@@ -261,40 +261,53 @@ public class EnterpriseWebServer {
         server.createContext("/api/register", new RegisterHandler());
         server.createContext("/api/remote/enroll", new RemoteEnrollHandler(remoteManager));
 
-        // Protected Endpoints (enforced centrally via ApiAuthenticationGuard + RBAC + CSRF)
-        Set<String> itSupportOnly = Set.of("IT_Support");
+        // Protected Endpoints (enforced centrally via ApiAuthenticationGuard + 3-Role RBAC + CSRF)
+        Set<String> staffRoles = Set.of("ADMIN", "IT_SUPPORT");
+        Set<String> adminOnly = Set.of("ADMIN");
         server.createContext("/api/session", ApiAuthenticationGuard.protect(sessionManager, new SessionHandler()));
+        server.createContext("/api/profile", ApiAuthenticationGuard.protect(sessionManager, new ProfileHandler()));
         server.createContext("/api/messages", ApiAuthenticationGuard.protect(sessionManager, new MessagesHandler()));
         server.createContext("/api/tickets", ApiAuthenticationGuard.protect(sessionManager, new TicketsHandler()));
-        server.createContext("/api/tickets/claim", ApiAuthenticationGuard.protectRoles(sessionManager, itSupportOnly, new TicketClaimHandler()));
-        server.createContext("/api/tickets/resolve", ApiAuthenticationGuard.protectRoles(sessionManager, itSupportOnly, new TicketResolveHandler(remoteManager)));
+        server.createContext("/api/tickets/claim", ApiAuthenticationGuard.protectRoles(sessionManager, staffRoles, new TicketClaimHandler()));
+        server.createContext("/api/tickets/resolve", ApiAuthenticationGuard.protectRoles(sessionManager, staffRoles, new TicketResolveHandler(remoteManager)));
+        server.createContext("/api/tickets/assign", ApiAuthenticationGuard.protectRoles(sessionManager, adminOnly, new TicketAssignHandler()));
         server.createContext("/api/room_messages", ApiAuthenticationGuard.protect(sessionManager, new RoomMessagesHandler()));
         server.createContext("/api/files", ApiAuthenticationGuard.protect(sessionManager, new FilesHandler()));
         server.createContext("/api/files/upload", ApiAuthenticationGuard.protect(sessionManager, new FileUploadHandler()));
         server.createContext("/api/files/download", ApiAuthenticationGuard.protect(sessionManager, new FileDownloadHandler()));
-        server.createContext("/api/metrics", ApiAuthenticationGuard.protect(sessionManager, new MetricsHandler()));
-        server.createContext("/api/audit/report", ApiAuthenticationGuard.protectRoles(sessionManager, itSupportOnly, new AuditReportHandler()));
+        server.createContext("/api/metrics", ApiAuthenticationGuard.protectRoles(sessionManager, staffRoles, new MetricsHandler()));
+        server.createContext("/api/audit/report", ApiAuthenticationGuard.protectRoles(sessionManager, staffRoles, new AuditReportHandler()));
+
+        // Admin-only User, Role, Audit & System Settings Endpoints
+        server.createContext("/api/admin/users", ApiAuthenticationGuard.protectRoles(sessionManager, adminOnly, new AdminUsersHandler()));
+        server.createContext("/api/admin/users/role", ApiAuthenticationGuard.protectRoles(sessionManager, adminOnly, new AdminUserRoleHandler(sessionManager)));
+        server.createContext("/api/admin/users/status", ApiAuthenticationGuard.protectRoles(sessionManager, adminOnly, new AdminUserStatusHandler(sessionManager)));
+        server.createContext("/api/admin/users/reset-password", ApiAuthenticationGuard.protectRoles(sessionManager, adminOnly, new AdminResetPasswordHandler(sessionManager)));
+        server.createContext("/api/admin/audit-logs", ApiAuthenticationGuard.protectRoles(sessionManager, adminOnly, new AdminAuditLogsHandler()));
+        server.createContext("/api/admin/settings", ApiAuthenticationGuard.protectRoles(sessionManager, adminOnly, new AdminSettingsHandler()));
+        server.createContext("/api/admin/role-requests", ApiAuthenticationGuard.protectRoles(sessionManager, adminOnly, new AdminRoleRequestsHandler()));
+        server.createContext("/api/admin/role-requests/review", ApiAuthenticationGuard.protectRoles(sessionManager, adminOnly, new AdminReviewRoleRequestHandler(sessionManager)));
 
         // Phase 2 Remote Support Control Plane Endpoints
         server.createContext("/api/remote/enroll-token", ApiAuthenticationGuard.protect(sessionManager, new RemoteEnrollTokenHandler(remoteManager)));
         server.createContext("/api/remote/devices", ApiAuthenticationGuard.protect(sessionManager, new RemoteDevicesHandler(remoteManager)));
         server.createContext("/api/remote/devices/revoke", ApiAuthenticationGuard.protect(sessionManager, new RemoteDeviceRevokeHandler(remoteManager)));
         server.createContext("/api/remote/sessions", ApiAuthenticationGuard.protect(sessionManager, new RemoteSessionsHandler(remoteManager)));
-        server.createContext("/api/remote/sessions/request", ApiAuthenticationGuard.protectRoles(sessionManager, itSupportOnly, new RemoteSessionRequestHandler(remoteManager)));
+        server.createContext("/api/remote/sessions/request", ApiAuthenticationGuard.protectRoles(sessionManager, staffRoles, new RemoteSessionRequestHandler(remoteManager)));
         server.createContext("/api/remote/sessions/consent", ApiAuthenticationGuard.protect(sessionManager, new RemoteSessionConsentHandler(remoteManager)));
         server.createContext("/api/remote/sessions/disconnect", ApiAuthenticationGuard.protect(sessionManager, new RemoteSessionDisconnectHandler(remoteManager)));
-        server.createContext("/api/remote/audit", ApiAuthenticationGuard.protectRoles(sessionManager, itSupportOnly, new RemoteAuditHandler()));
+        server.createContext("/api/remote/audit", ApiAuthenticationGuard.protectRoles(sessionManager, staffRoles, new RemoteAuditHandler()));
 
         // Phase 3 Screen Streaming Endpoints
-        server.createContext("/api/remote/stream/start", ApiAuthenticationGuard.protectRoles(sessionManager, itSupportOnly, new RemoteStreamStartHandler(remoteManager)));
+        server.createContext("/api/remote/stream/start", ApiAuthenticationGuard.protectRoles(sessionManager, staffRoles, new RemoteStreamStartHandler(remoteManager)));
         server.createContext("/api/remote/stream/stop", ApiAuthenticationGuard.protect(sessionManager, new RemoteStreamStopHandler(remoteManager)));
-        server.createContext("/api/remote/stream/frame", ApiAuthenticationGuard.protectRoles(sessionManager, itSupportOnly, new RemoteStreamFrameHandler(remoteManager)));
+        server.createContext("/api/remote/stream/frame", ApiAuthenticationGuard.protectRoles(sessionManager, staffRoles, new RemoteStreamFrameHandler(remoteManager)));
 
         // Phase 4 Remote Mouse & Keyboard Control Endpoints
-        server.createContext("/api/remote/control/request", ApiAuthenticationGuard.protectRoles(sessionManager, itSupportOnly, new RemoteControlRequestHandler(remoteManager)));
+        server.createContext("/api/remote/control/request", ApiAuthenticationGuard.protectRoles(sessionManager, staffRoles, new RemoteControlRequestHandler(remoteManager)));
         server.createContext("/api/remote/control/consent", ApiAuthenticationGuard.protect(sessionManager, new RemoteControlConsentHandler(remoteManager)));
         server.createContext("/api/remote/control/stop", ApiAuthenticationGuard.protect(sessionManager, new RemoteControlStopHandler(remoteManager)));
-        server.createContext("/api/remote/control/input", ApiAuthenticationGuard.protectRoles(sessionManager, itSupportOnly, new RemoteControlInputHandler(remoteManager)));
+        server.createContext("/api/remote/control/input", ApiAuthenticationGuard.protectRoles(sessionManager, staffRoles, new RemoteControlInputHandler(remoteManager)));
     }
 
     private static void openBrowserInWindows(String url) {
@@ -522,6 +535,8 @@ public class EnterpriseWebServer {
             if (auth != null) {
                 String previousToken = SessionManager.extractToken(ex);
                 SessionManager.Session session = sessionManager.createSession(auth[0], auth[1], previousToken);
+                DatabaseManager.logSecurityAudit("LOGIN_SUCCESS", session.getUsername(), session.getRole(),
+                        "session", "OK", "User authenticated successfully");
                 ex.getResponseHeaders().set("Set-Cookie", sessionManager.buildSetCookieHeader(session.getToken(), isSecureTransport));
                 ex.getResponseHeaders().set("Cache-Control", "no-store");
                 sendJson(ex, 200, String.format(
@@ -529,6 +544,8 @@ public class EnterpriseWebServer {
                         escapeJson(session.getUsername()), escapeJson(session.getRole()),
                         escapeJson(session.getCsrfToken()), session.getExpiresAt()));
             } else {
+                DatabaseManager.logSecurityAudit("LOGIN_FAILED", u, "UNKNOWN",
+                        "user:" + u, "DENIED", "Invalid credentials or disabled account");
                 ex.getResponseHeaders().set("Cache-Control", "no-store");
                 sendJson(ex, 401, "{\"status\":\"FAIL\",\"message\":\"Invalid username or password!\"}");
             }
@@ -609,25 +626,40 @@ public class EnterpriseWebServer {
             Map<String, String> json = parseSimpleJson(body);
             String u = json.getOrDefault("username", "").trim();
             String p = json.getOrDefault("password", "").trim();
-            String requestedRole = json.getOrDefault("role", "").trim();
+            String requestedRoleRaw = json.getOrDefault("role", "").trim();
 
             if (u.isEmpty() || p.isEmpty()) {
                 sendJson(ex, 400, "{\"status\":\"FAIL\",\"message\":\"Username and password are required!\"}");
                 return;
             }
 
-            // Prevent privilege escalation: reject privileged role requests on public registration
-            if (!requestedRole.isEmpty() && !"Employee".equalsIgnoreCase(requestedRole)) {
-                sendJson(ex, 403, "{\"status\":\"FAIL\",\"message\":\"Public registration only permits Employee accounts\"}");
+            // Public registration supports EMPLOYEE (immediate) and IT_SUPPORT (pending Admin approval).
+            // ADMIN registration is strictly rejected.
+            Role requestedRole = requestedRoleRaw.isEmpty() ? Role.EMPLOYEE : Role.parse(requestedRoleRaw);
+            if (requestedRole == null) {
+                sendJson(ex, 400, "{\"status\":\"FAIL\",\"message\":\"Invalid account type requested\"}");
+                return;
+            }
+            if (requestedRole == Role.ADMIN) {
+                DatabaseManager.logSecurityAudit("REGISTER_ESCALATION_BLOCKED", u, "ANONYMOUS",
+                        "role:ADMIN", "DENIED", "Blocked ADMIN role on public registration");
+                sendJson(ex, 403, "{\"status\":\"FAIL\",\"message\":\"ADMIN accounts cannot be created via public registration\"}");
                 return;
             }
 
-            // Always assign Employee role on public self-registration
-            boolean ok = DatabaseManager.registerUser(u, p, "Employee");
-            if (ok) {
-                sendJson(ex, 200, "{\"status\":\"OK\",\"role\":\"Employee\",\"message\":\"Registered in H2 Database!\"}");
-            } else {
+            boolean ok = DatabaseManager.registerUserWithRequest(u, p, requestedRole);
+            if (!ok) {
                 sendJson(ex, 400, "{\"status\":\"FAIL\",\"message\":\"Username already exists!\"}");
+                return;
+            }
+            if (requestedRole == Role.IT_SUPPORT) {
+                DatabaseManager.logSecurityAudit("IT_SUPPORT_ROLE_REQUESTED", u, Role.EMPLOYEE.name(),
+                        "user:" + u, "OK", "Registered as EMPLOYEE with pending IT_SUPPORT approval request");
+                sendJson(ex, 200, "{\"status\":\"OK\",\"role\":\"EMPLOYEE\",\"requestedRole\":\"IT_SUPPORT\",\"approvalStatus\":\"PENDING\",\"message\":\"Your IT Support registration request is pending Admin approval.\"}");
+            } else {
+                DatabaseManager.logSecurityAudit("USER_REGISTERED", u, Role.EMPLOYEE.name(),
+                        "user:" + u, "OK", "Self-registered as EMPLOYEE");
+                sendJson(ex, 200, "{\"status\":\"OK\",\"role\":\"EMPLOYEE\",\"approvalStatus\":\"NONE\",\"message\":\"Registered in H2 Database!\"}");
             }
         }
     }
@@ -681,8 +713,15 @@ public class EnterpriseWebServer {
         @Override
         public void handle(HttpExchange ex, SessionManager.Session session) throws IOException {
             if ("GET".equalsIgnoreCase(ex.getRequestMethod())) {
-                // قراءة التذاكر من جدول tickets في H2
-                List<TicketModel> list = DatabaseManager.getAllTickets();
+                // Employees see only their own tickets; ADMIN and IT_SUPPORT see all tickets
+                boolean canViewAll = AuthorizationService.hasPermission(session.getRole(), AuthorizationService.Permission.TICKETS_VIEW_ALL);
+                List<TicketModel> all = DatabaseManager.getAllTickets();
+                List<TicketModel> list = new ArrayList<>();
+                for (TicketModel t : all) {
+                    if (canViewAll || (t.getCreator() != null && t.getCreator().equalsIgnoreCase(session.getUsername()))) {
+                        list.add(t);
+                    }
+                }
                 StringBuilder sb = new StringBuilder("[");
                 for (int i = 0; i < list.size(); i++) {
                     TicketModel t = list.get(i);
@@ -795,7 +834,16 @@ public class EnterpriseWebServer {
         public void handle(HttpExchange ex, SessionManager.Session session) throws IOException {
             if ("GET".equalsIgnoreCase(ex.getRequestMethod())) {
                 String query = ex.getRequestURI().getQuery();
-                int tId = query != null && query.contains("ticketId=") ? Integer.parseInt(query.split("ticketId=")[1].split("&")[0]) : 0;
+                int tId = query != null && query.contains("ticketId=") ? parsePositiveInt(query.split("ticketId=")[1].split("&")[0]) : 0;
+                if (tId > 0) {
+                    TicketModel tm = DatabaseManager.getTicketById(tId);
+                    if (tm != null && !AuthorizationService.canAccessTicket(session, tm)) {
+                        DatabaseManager.logSecurityAudit("ACCESS_DENIED", session.getUsername(), session.getRole(),
+                                "room:" + tId, "DENIED", "Unauthorized ticket room read attempt");
+                        sendJson(ex, 403, "{\"status\":\"FAIL\",\"message\":\"Forbidden: cannot access another user's ticket conversation\"}");
+                        return;
+                    }
+                }
                 List<ChatMessage> msgs = DatabaseManager.getRoomMessages(tId);
 
                 StringBuilder sb = new StringBuilder("[");
@@ -809,7 +857,16 @@ public class EnterpriseWebServer {
                 sendJson(ex, 200, sb.toString());
             } else if ("POST".equalsIgnoreCase(ex.getRequestMethod())) {
                 Map<String, String> json = parseSimpleJson(readBody(ex));
-                int tId = Integer.parseInt(json.getOrDefault("ticketId", "0"));
+                int tId = parsePositiveInt(json.getOrDefault("ticketId", "0"));
+                if (tId > 0) {
+                    TicketModel tm = DatabaseManager.getTicketById(tId);
+                    if (tm != null && !AuthorizationService.canAccessTicket(session, tm)) {
+                        DatabaseManager.logSecurityAudit("ACCESS_DENIED", session.getUsername(), session.getRole(),
+                                "room:" + tId, "DENIED", "Unauthorized ticket room post attempt");
+                        sendJson(ex, 403, "{\"status\":\"FAIL\",\"message\":\"Forbidden: cannot post to another user's ticket conversation\"}");
+                        return;
+                    }
+                }
                 String sender = session.getUsername();
                 String text = json.getOrDefault("text", "");
                 String time = new java.text.SimpleDateFormat("HH:mm:ss").format(new Date());
@@ -829,7 +886,13 @@ public class EnterpriseWebServer {
     static class FilesHandler implements ApiAuthenticationGuard.AuthenticatedHandler {
         @Override
         public void handle(HttpExchange ex, SessionManager.Session session) throws IOException {
-            List<FileMetadata> list = DatabaseManager.getAllFiles();
+            List<FileMetadata> all = DatabaseManager.getAllFiles();
+            List<FileMetadata> list = new ArrayList<>();
+            for (FileMetadata f : all) {
+                if (AuthorizationService.canAccessAttachment(session, f.uploader)) {
+                    list.add(f);
+                }
+            }
             StringBuilder sb = new StringBuilder("[");
             for (int i = 0; i < list.size(); i++) {
                 FileMetadata f = list.get(i);
@@ -907,6 +970,13 @@ public class EnterpriseWebServer {
             }
             if (Files.exists(safeFile) && Files.isRegularFile(safeFile)) {
                 String safeFilename = safeFile.getFileName().toString().replace("\"", "");
+                String uploader = DatabaseManager.getFileUploader(safeFilename);
+                if (uploader != null && !AuthorizationService.canAccessAttachment(session, uploader)) {
+                    DatabaseManager.logSecurityAudit("ACCESS_DENIED", session.getUsername(), session.getRole(),
+                            "file:" + safeFilename, "DENIED", "Unauthorized attachment download attempt");
+                    sendJson(ex, 403, "{\"status\":\"FAIL\",\"message\":\"Forbidden: cannot download another user's attachment\"}");
+                    return;
+                }
                 ex.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"" + safeFilename + "\"");
                 byte[] data = Files.readAllBytes(safeFile);
                 sendResponse(ex, 200, "application/octet-stream", data);
@@ -1480,6 +1550,358 @@ public class EnterpriseWebServer {
                     session.getUsername(), session.getRole(), json);
             sendJson(ex, res.httpCode, String.format("{\"status\":\"%s\",\"message\":\"%s\"}",
                     res.httpCode == 200 ? "OK" : "FAIL", escapeJson(res.message)));
+        }
+    }
+
+    // ================== 3-ROLE RBAC: PROFILE, ASSIGNMENT & ADMIN HANDLERS ==================
+
+    static class ProfileHandler implements ApiAuthenticationGuard.AuthenticatedHandler {
+        @Override
+        public void handle(HttpExchange ex, SessionManager.Session session) throws IOException {
+            if ("GET".equalsIgnoreCase(ex.getRequestMethod())) {
+                Map<String, Object> prof = DatabaseManager.getUserProfile(session.getUsername());
+                if (prof == null) {
+                    sendJson(ex, 404, "{\"status\":\"FAIL\",\"message\":\"Profile not found\"}");
+                    return;
+                }
+                sendJson(ex, 200, String.format(
+                        "{\"username\":\"%s\",\"role\":\"%s\",\"displayName\":\"%s\",\"email\":\"%s\",\"isActive\":%b}",
+                        escapeJson((String) prof.get("username")),
+                        escapeJson((String) prof.get("role")),
+                        escapeJson((String) prof.get("displayName")),
+                        escapeJson((String) prof.get("email")),
+                        Boolean.TRUE.equals(prof.get("isActive"))));
+            } else if ("POST".equalsIgnoreCase(ex.getRequestMethod())) {
+                Map<String, String> json = parseSimpleJson(readBody(ex));
+                // Never permit role or username changes via profile endpoint
+                String displayName = json.getOrDefault("displayName", "");
+                String email = json.getOrDefault("email", "");
+                boolean ok = DatabaseManager.updateUserProfile(session.getUsername(), displayName, email);
+                if (ok) {
+                    DatabaseManager.logSecurityAudit("PROFILE_UPDATED", session.getUsername(), session.getRole(),
+                            "user:" + session.getUsername(), "OK", "Updated personal profile");
+                    sendJson(ex, 200, "{\"status\":\"OK\",\"message\":\"Profile updated\"}");
+                } else {
+                    sendJson(ex, 500, "{\"status\":\"FAIL\",\"message\":\"Unable to update profile\"}");
+                }
+            } else {
+                sendJson(ex, 405, "{\"status\":\"FAIL\",\"message\":\"Method not allowed\"}");
+            }
+        }
+    }
+
+    static class TicketAssignHandler implements ApiAuthenticationGuard.AuthenticatedHandler {
+        @Override
+        public void handle(HttpExchange ex, SessionManager.Session session) throws IOException {
+            if (!"POST".equalsIgnoreCase(ex.getRequestMethod())) {
+                sendJson(ex, 405, "{\"status\":\"FAIL\",\"message\":\"Method not allowed\"}");
+                return;
+            }
+            Map<String, String> json = parseSimpleJson(readBody(ex));
+            int id = parsePositiveInt(json.get("id"));
+            String assignee = json.getOrDefault("assignedTo", "").trim();
+            if (id <= 0 || assignee.isEmpty()) {
+                sendJson(ex, 400, "{\"status\":\"FAIL\",\"message\":\"Valid ticket id and assignedTo are required\"}");
+                return;
+            }
+            Map<String, Object> targetUser = DatabaseManager.getUserProfile(assignee);
+            if (targetUser == null || !Boolean.TRUE.equals(targetUser.get("isActive"))) {
+                sendJson(ex, 404, "{\"status\":\"FAIL\",\"message\":\"Target engineer not found or disabled\"}");
+                return;
+            }
+            Role targetRole = Role.parse((String) targetUser.get("role"));
+            if (targetRole == null || !targetRole.isStaff()) {
+                sendJson(ex, 400, "{\"status\":\"FAIL\",\"message\":\"Tickets can only be assigned to ADMIN or IT_SUPPORT\"}");
+                return;
+            }
+            TicketModel tm = DatabaseManager.getTicketById(id);
+            if (tm == null) {
+                sendJson(ex, 404, "{\"status\":\"FAIL\",\"message\":\"Ticket not found\"}");
+                return;
+            }
+            tm.setAssignedTo((String) targetUser.get("username"));
+            if ("PENDING".equalsIgnoreCase(tm.getStatus())) {
+                tm.setStatus("IN_PROGRESS");
+            }
+            DatabaseManager.saveTicket(tm);
+            DatabaseManager.logSecurityAudit("TICKET_ASSIGNED", session.getUsername(), session.getRole(),
+                    "ticket:" + id, "OK", "Assigned to " + tm.getAssignedTo());
+            sendJson(ex, 200, "{\"status\":\"OK\",\"assignedTo\":\"" + escapeJson(tm.getAssignedTo()) + "\"}");
+        }
+    }
+
+    static class AdminUsersHandler implements ApiAuthenticationGuard.AuthenticatedHandler {
+        @Override
+        public void handle(HttpExchange ex, SessionManager.Session session) throws IOException {
+            if ("GET".equalsIgnoreCase(ex.getRequestMethod())) {
+                List<Map<String, Object>> users = DatabaseManager.listAllUsers();
+                StringBuilder sb = new StringBuilder("[");
+                for (int i = 0; i < users.size(); i++) {
+                    Map<String, Object> u = users.get(i);
+                    sb.append(String.format(
+                            "{\"id\":%d,\"username\":\"%s\",\"role\":\"%s\",\"isActive\":%b,\"displayName\":\"%s\",\"email\":\"%s\",\"createdAt\":%d,\"updatedAt\":%d}",
+                            ((Number) u.get("id")).intValue(),
+                            escapeJson((String) u.get("username")),
+                            escapeJson((String) u.get("role")),
+                            Boolean.TRUE.equals(u.get("isActive")),
+                            escapeJson((String) u.get("displayName")),
+                            escapeJson((String) u.get("email")),
+                            ((Number) u.get("createdAt")).longValue(),
+                            ((Number) u.get("updatedAt")).longValue()));
+                    if (i < users.size() - 1) sb.append(",");
+                }
+                sb.append("]");
+                sendJson(ex, 200, sb.toString());
+            } else if ("POST".equalsIgnoreCase(ex.getRequestMethod())) {
+                Map<String, String> json = parseSimpleJson(readBody(ex));
+                String username = json.getOrDefault("username", "").trim();
+                String password = json.getOrDefault("password", "").trim();
+                String roleStr = json.getOrDefault("role", "EMPLOYEE").trim();
+                Role role = Role.parse(roleStr);
+                if (username.isEmpty() || password.isEmpty()) {
+                    sendJson(ex, 400, "{\"status\":\"FAIL\",\"message\":\"Username and password are required\"}");
+                    return;
+                }
+                if (role == null) {
+                    sendJson(ex, 400, "{\"status\":\"FAIL\",\"message\":\"Invalid role. Must be ADMIN, IT_SUPPORT, or EMPLOYEE\"}");
+                    return;
+                }
+                boolean ok = DatabaseManager.registerUser(username, password, role.name());
+                if (ok) {
+                    DatabaseManager.logSecurityAudit("USER_CREATED", session.getUsername(), session.getRole(),
+                            "user:" + username.toLowerCase(), "OK", "Created with role " + role.name());
+                    sendJson(ex, 200, "{\"status\":\"OK\",\"username\":\"" + escapeJson(username.toLowerCase()) + "\",\"role\":\"" + role.name() + "\"}");
+                } else {
+                    sendJson(ex, 409, "{\"status\":\"FAIL\",\"message\":\"Username already exists\"}");
+                }
+            } else {
+                sendJson(ex, 405, "{\"status\":\"FAIL\",\"message\":\"Method not allowed\"}");
+            }
+        }
+    }
+
+    static class AdminUserRoleHandler implements ApiAuthenticationGuard.AuthenticatedHandler {
+        private final SessionManager sessionManager;
+        AdminUserRoleHandler(SessionManager sessionManager) { this.sessionManager = sessionManager; }
+
+        @Override
+        public void handle(HttpExchange ex, SessionManager.Session session) throws IOException {
+            if (!"POST".equalsIgnoreCase(ex.getRequestMethod())) {
+                sendJson(ex, 405, "{\"status\":\"FAIL\",\"message\":\"Method not allowed\"}");
+                return;
+            }
+            Map<String, String> json = parseSimpleJson(readBody(ex));
+            String target = json.getOrDefault("username", "").trim();
+            Role newRole = Role.parse(json.get("role"));
+            if (target.isEmpty() || newRole == null) {
+                sendJson(ex, 400, "{\"status\":\"FAIL\",\"message\":\"Valid username and role (ADMIN/IT_SUPPORT/EMPLOYEE) are required\"}");
+                return;
+            }
+            if (target.equalsIgnoreCase(session.getUsername()) && newRole != Role.ADMIN) {
+                sendJson(ex, 400, "{\"status\":\"FAIL\",\"message\":\"Admin cannot demote their own active account\"}");
+                return;
+            }
+            boolean ok = DatabaseManager.updateUserRole(target, newRole);
+            if (!ok) {
+                sendJson(ex, 404, "{\"status\":\"FAIL\",\"message\":\"User not found\"}");
+                return;
+            }
+            int invalidated = sessionManager.invalidateUserSessions(target);
+            DatabaseManager.logSecurityAudit("ROLE_CHANGED", session.getUsername(), session.getRole(),
+                    "user:" + target, "OK", "Role set to " + newRole.name() + "; invalidated " + invalidated + " session(s)");
+            sendJson(ex, 200, "{\"status\":\"OK\",\"username\":\"" + escapeJson(target) + "\",\"role\":\"" + newRole.name() + "\",\"sessionsInvalidated\":" + invalidated + "}");
+        }
+    }
+
+    static class AdminUserStatusHandler implements ApiAuthenticationGuard.AuthenticatedHandler {
+        private final SessionManager sessionManager;
+        AdminUserStatusHandler(SessionManager sessionManager) { this.sessionManager = sessionManager; }
+
+        @Override
+        public void handle(HttpExchange ex, SessionManager.Session session) throws IOException {
+            if (!"POST".equalsIgnoreCase(ex.getRequestMethod())) {
+                sendJson(ex, 405, "{\"status\":\"FAIL\",\"message\":\"Method not allowed\"}");
+                return;
+            }
+            Map<String, String> json = parseSimpleJson(readBody(ex));
+            String target = json.getOrDefault("username", "").trim();
+            String activeStr = json.getOrDefault("active", "").trim();
+            if (target.isEmpty() || (!"true".equalsIgnoreCase(activeStr) && !"false".equalsIgnoreCase(activeStr))) {
+                sendJson(ex, 400, "{\"status\":\"FAIL\",\"message\":\"username and boolean active are required\"}");
+                return;
+            }
+            boolean active = Boolean.parseBoolean(activeStr);
+            if (!active && target.equalsIgnoreCase(session.getUsername())) {
+                sendJson(ex, 400, "{\"status\":\"FAIL\",\"message\":\"Admin cannot disable their own account\"}");
+                return;
+            }
+            boolean ok = DatabaseManager.setUserActiveStatus(target, active);
+            if (!ok) {
+                sendJson(ex, 404, "{\"status\":\"FAIL\",\"message\":\"User not found\"}");
+                return;
+            }
+            int invalidated = active ? 0 : sessionManager.invalidateUserSessions(target);
+            DatabaseManager.logSecurityAudit(active ? "USER_ENABLED" : "USER_DISABLED",
+                    session.getUsername(), session.getRole(), "user:" + target, "OK",
+                    "Account " + (active ? "enabled" : "disabled; invalidated " + invalidated + " session(s)"));
+            sendJson(ex, 200, "{\"status\":\"OK\",\"username\":\"" + escapeJson(target) + "\",\"isActive\":" + active + "}");
+        }
+    }
+
+    static class AdminResetPasswordHandler implements ApiAuthenticationGuard.AuthenticatedHandler {
+        private final SessionManager sessionManager;
+        AdminResetPasswordHandler(SessionManager sessionManager) { this.sessionManager = sessionManager; }
+
+        @Override
+        public void handle(HttpExchange ex, SessionManager.Session session) throws IOException {
+            if (!"POST".equalsIgnoreCase(ex.getRequestMethod())) {
+                sendJson(ex, 405, "{\"status\":\"FAIL\",\"message\":\"Method not allowed\"}");
+                return;
+            }
+            Map<String, String> json = parseSimpleJson(readBody(ex));
+            String target = json.getOrDefault("username", "").trim();
+            String newPass = json.getOrDefault("newPassword", "").trim();
+            if (target.isEmpty() || newPass.isEmpty()) {
+                sendJson(ex, 400, "{\"status\":\"FAIL\",\"message\":\"username and newPassword are required\"}");
+                return;
+            }
+            boolean ok = DatabaseManager.resetUserPassword(target, newPass);
+            if (!ok) {
+                sendJson(ex, 404, "{\"status\":\"FAIL\",\"message\":\"User not found\"}");
+                return;
+            }
+            int invalidated = sessionManager.invalidateUserSessions(target);
+            DatabaseManager.logSecurityAudit("PASSWORD_RESET", session.getUsername(), session.getRole(),
+                    "user:" + target, "OK", "Password reset by admin; invalidated " + invalidated + " session(s)");
+            sendJson(ex, 200, "{\"status\":\"OK\",\"username\":\"" + escapeJson(target) + "\",\"sessionsInvalidated\":" + invalidated + "}");
+        }
+    }
+
+    static class AdminAuditLogsHandler implements ApiAuthenticationGuard.AuthenticatedHandler {
+        @Override
+        public void handle(HttpExchange ex, SessionManager.Session session) throws IOException {
+            if (!"GET".equalsIgnoreCase(ex.getRequestMethod())) {
+                sendJson(ex, 405, "{\"status\":\"FAIL\",\"message\":\"Method not allowed\"}");
+                return;
+            }
+            List<Map<String, Object>> logs = DatabaseManager.listSecurityAuditLogs(200);
+            StringBuilder sb = new StringBuilder("[");
+            for (int i = 0; i < logs.size(); i++) {
+                Map<String, Object> m = logs.get(i);
+                sb.append(String.format(
+                        "{\"id\":%d,\"eventType\":\"%s\",\"actorUsername\":\"%s\",\"actorRole\":\"%s\",\"targetResource\":\"%s\",\"outcome\":\"%s\",\"details\":\"%s\",\"createdAt\":%d}",
+                        ((Number) m.get("id")).intValue(),
+                        escapeJson((String) m.get("eventType")),
+                        escapeJson((String) m.get("actorUsername")),
+                        escapeJson((String) m.get("actorRole")),
+                        escapeJson((String) m.get("targetResource")),
+                        escapeJson((String) m.get("outcome")),
+                        escapeJson((String) m.get("details")),
+                        ((Number) m.get("createdAt")).longValue()));
+                if (i < logs.size() - 1) sb.append(",");
+            }
+            sb.append("]");
+            sendJson(ex, 200, sb.toString());
+        }
+    }
+
+    static class AdminSettingsHandler implements ApiAuthenticationGuard.AuthenticatedHandler {
+        @Override
+        public void handle(HttpExchange ex, SessionManager.Session session) throws IOException {
+            if ("GET".equalsIgnoreCase(ex.getRequestMethod())) {
+                Map<String, String> settings = DatabaseManager.getSystemSettings();
+                StringBuilder sb = new StringBuilder("{");
+                int i = 0;
+                for (Map.Entry<String, String> entry : settings.entrySet()) {
+                    if (i++ > 0) sb.append(",");
+                    sb.append("\"").append(escapeJson(entry.getKey())).append("\":\"")
+                            .append(escapeJson(entry.getValue())).append("\"");
+                }
+                sb.append("}");
+                sendJson(ex, 200, sb.toString());
+            } else if ("POST".equalsIgnoreCase(ex.getRequestMethod())) {
+                Map<String, String> json = parseSimpleJson(readBody(ex));
+                String key = json.getOrDefault("key", "").trim();
+                String val = json.getOrDefault("value", "").trim();
+                if (key.isEmpty() || val.isEmpty()) {
+                    sendJson(ex, 400, "{\"status\":\"FAIL\",\"message\":\"key and value are required\"}");
+                    return;
+                }
+                DatabaseManager.saveSystemSetting(key, val, session.getUsername());
+                DatabaseManager.logSecurityAudit("SETTING_CHANGED", session.getUsername(), session.getRole(),
+                        "setting:" + key, "OK", "Updated value to " + val);
+                sendJson(ex, 200, "{\"status\":\"OK\",\"key\":\"" + escapeJson(key) + "\",\"value\":\"" + escapeJson(val) + "\"}");
+            } else {
+                sendJson(ex, 405, "{\"status\":\"FAIL\",\"message\":\"Method not allowed\"}");
+            }
+        }
+    }
+
+    static class AdminRoleRequestsHandler implements ApiAuthenticationGuard.AuthenticatedHandler {
+        @Override
+        public void handle(HttpExchange ex, SessionManager.Session session) throws IOException {
+            if (!"GET".equalsIgnoreCase(ex.getRequestMethod())) {
+                sendJson(ex, 405, "{\"status\":\"FAIL\",\"message\":\"Method not allowed\"}");
+                return;
+            }
+            List<Map<String, Object>> list = DatabaseManager.listPendingRoleRequests();
+            StringBuilder sb = new StringBuilder("[");
+            for (int i = 0; i < list.size(); i++) {
+                Map<String, Object> m = list.get(i);
+                sb.append(String.format(
+                        "{\"username\":\"%s\",\"role\":\"%s\",\"requestedRole\":\"%s\",\"approvalStatus\":\"%s\",\"requestedAt\":%d}",
+                        escapeJson((String) m.get("username")),
+                        escapeJson((String) m.get("role")),
+                        escapeJson((String) m.get("requestedRole")),
+                        escapeJson((String) m.get("approvalStatus")),
+                        ((Number) m.get("requestedAt")).longValue()));
+                if (i < list.size() - 1) sb.append(",");
+            }
+            sb.append("]");
+            sendJson(ex, 200, sb.toString());
+        }
+    }
+
+    static class AdminReviewRoleRequestHandler implements ApiAuthenticationGuard.AuthenticatedHandler {
+        private final SessionManager sessionManager;
+        AdminReviewRoleRequestHandler(SessionManager sessionManager) { this.sessionManager = sessionManager; }
+
+        @Override
+        public void handle(HttpExchange ex, SessionManager.Session session) throws IOException {
+            if (!"POST".equalsIgnoreCase(ex.getRequestMethod())) {
+                sendJson(ex, 405, "{\"status\":\"FAIL\",\"message\":\"Method not allowed\"}");
+                return;
+            }
+            Map<String, String> json = parseSimpleJson(readBody(ex));
+            String target = json.getOrDefault("username", "").trim();
+            String decision = json.getOrDefault("decision", "").trim().toUpperCase();
+            if (target.isEmpty() || (!"APPROVE".equals(decision) && !"REJECT".equals(decision))) {
+                sendJson(ex, 400, "{\"status\":\"FAIL\",\"message\":\"username and decision (APPROVE/REJECT) are required\"}");
+                return;
+            }
+            if (target.equalsIgnoreCase(session.getUsername())) {
+                sendJson(ex, 403, "{\"status\":\"FAIL\",\"message\":\"Users cannot approve or reject their own role request\"}");
+                return;
+            }
+            boolean approve = "APPROVE".equals(decision);
+            String res = DatabaseManager.reviewRoleRequest(target, approve, session.getUsername());
+            if ("NOT_PENDING".equals(res)) {
+                sendJson(ex, 409, "{\"status\":\"FAIL\",\"message\":\"No pending IT Support request for this user\"}");
+                return;
+            }
+            if (!"OK".equals(res)) {
+                sendJson(ex, 500, "{\"status\":\"FAIL\",\"message\":\"Unable to process role request\"}");
+                return;
+            }
+            int invalidated = approve ? sessionManager.invalidateUserSessions(target) : 0;
+            DatabaseManager.logSecurityAudit(
+                    approve ? "ROLE_REQUEST_APPROVED" : "ROLE_REQUEST_REJECTED",
+                    session.getUsername(), session.getRole(), "user:" + target, "OK",
+                    approve ? "Approved IT_SUPPORT request; invalidated " + invalidated + " session(s)"
+                            : "Rejected IT_SUPPORT request; user remains EMPLOYEE");
+            sendJson(ex, 200, String.format(
+                    "{\"status\":\"OK\",\"username\":\"%s\",\"effectiveRole\":\"%s\",\"approvalStatus\":\"%s\"}",
+                    escapeJson(target), approve ? "IT_SUPPORT" : "EMPLOYEE", approve ? "APPROVED" : "REJECTED"));
         }
     }
 }

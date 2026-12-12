@@ -129,7 +129,7 @@ public class Phase1AuthTest {
                     .build(), HttpResponse.BodyHandlers.ofString());
 
             assertEquals(200, loginAdmin.statusCode(), "1. Successful login returns HTTP 200");
-            assertTrue(loginAdmin.body().contains("\"status\":\"OK\"") && loginAdmin.body().contains("\"role\":\"IT_Support\""),
+            assertTrue(loginAdmin.body().contains("\"status\":\"OK\"") && loginAdmin.body().contains("\"role\":\"IT_SUPPORT\""),
                     "1b. Login response returns server-verified username and role");
             String setCookie = loginAdmin.headers().firstValue("Set-Cookie").orElse("");
             assertTrue(setCookie.contains(SessionManager.COOKIE_NAME + "=")
@@ -177,7 +177,7 @@ public class Phase1AuthTest {
                     .build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(200, validSession.statusCode(), "5. GET /api/session with valid token returns HTTP 200");
             assertTrue(validSession.body().contains("\"username\":\"admin\"")
-                    && validSession.body().contains("\"role\":\"IT_Support\"")
+                    && validSession.body().contains("\"role\":\"IT_SUPPORT\"")
                     && validSession.body().contains("\"authenticated\":true"),
                     "5b. Session validation returns server-verified identity and role");
             assertTrue(!validSession.body().contains("pbkdf2_sha256") && !validSession.body().contains("password"),

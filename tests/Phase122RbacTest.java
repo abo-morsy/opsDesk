@@ -82,29 +82,33 @@ public class Phase122RbacTest {
                     .POST(HttpRequest.BodyPublishers.ofString("{\"username\":\"emp_norole\",\"password\":\"pass123\"}"))
                     .build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(200, regNoRole.statusCode(), "1a. Registration without role returns 200");
-            assertTrue(regNoRole.body().contains("\"role\":\"Employee\""), "1b. Registration without role assigns Employee");
+            assertTrue(regNoRole.body().contains("\"role\":\"EMPLOYEE\""), "1b. Registration without role assigns EMPLOYEE");
 
             HttpResponse<String> loginNoRole = client.send(HttpRequest.newBuilder().uri(URI.create(baseUrl + "/api/login"))
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString("{\"username\":\"emp_norole\",\"password\":\"pass123\"}"))
                     .build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(200, loginNoRole.statusCode(), "1c. Newly registered Employee logs in");
-            assertTrue(loginNoRole.body().contains("\"role\":\"Employee\""), "1d. Server session confirms Employee role");
+            assertTrue(loginNoRole.body().contains("\"role\":\"EMPLOYEE\""), "1d. Server session confirms EMPLOYEE role");
             String empCookie = extractCookieValue(loginNoRole);
             String empCsrf = extractJsonField(loginNoRole.body(), "csrfToken");
 
-            // 2. Registration with "role":"IT_Support" cannot create an IT Support account
+            // 2. Registration with "role":"IT_Support" creates a PENDING request with effective role EMPLOYEE (never grants IT_SUPPORT privileges)
             HttpResponse<String> regEscalation = client.send(HttpRequest.newBuilder().uri(URI.create(baseUrl + "/api/register"))
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString("{\"username\":\"evil_admin\",\"password\":\"pass123\",\"role\":\"IT_Support\"}"))
                     .build(), HttpResponse.BodyHandlers.ofString());
-            assertEquals(403, regEscalation.statusCode(), "2a. Registration requesting IT_Support rejected with 403");
+            assertTrue(regEscalation.statusCode() == 200
+                    && regEscalation.body().contains("\"role\":\"EMPLOYEE\"")
+                    && regEscalation.body().contains("\"approvalStatus\":\"PENDING\""),
+                    "2a. Registration requesting IT_Support stores effective role EMPLOYEE with PENDING status");
 
             HttpResponse<String> evilLogin = client.send(HttpRequest.newBuilder().uri(URI.create(baseUrl + "/api/login"))
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString("{\"username\":\"evil_admin\",\"password\":\"pass123\"}"))
                     .build(), HttpResponse.BodyHandlers.ofString());
-            assertEquals(401, evilLogin.statusCode(), "2b. Rejected escalation account cannot log in");
+            assertTrue(evilLogin.statusCode() == 200 && evilLogin.body().contains("\"role\":\"EMPLOYEE\""),
+                    "2b. Pending IT_SUPPORT applicant logs in with effective EMPLOYEE role only");
 
             // Create a test ticket as Employee (8. Existing authenticated employee workflows remain functional)
             HttpResponse<String> createTkt = client.send(HttpRequest.newBuilder().uri(URI.create(baseUrl + "/api/tickets"))

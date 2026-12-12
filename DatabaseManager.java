@@ -50,7 +50,22 @@ public class DatabaseManager {
                     "id INT AUTO_INCREMENT PRIMARY KEY, " +
                     "username VARCHAR(50) UNIQUE NOT NULL, " +
                     "password VARCHAR(255) NOT NULL, " +
-                    "role VARCHAR(30) NOT NULL)");
+                    "role VARCHAR(30) NOT NULL, " +
+                    "is_active BOOLEAN DEFAULT TRUE, " +
+                    "display_name VARCHAR(100) DEFAULT '', " +
+                    "email VARCHAR(120) DEFAULT '', " +
+                    "created_at BIGINT DEFAULT 0, " +
+                    "updated_at BIGINT DEFAULT 0)");
+            stmt.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE");
+            stmt.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name VARCHAR(100) DEFAULT ''");
+            stmt.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(120) DEFAULT ''");
+            stmt.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at BIGINT DEFAULT 0");
+            stmt.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at BIGINT DEFAULT 0");
+            stmt.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS requested_role VARCHAR(30) DEFAULT NULL");
+            stmt.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS approval_status VARCHAR(20) DEFAULT 'NONE'");
+            stmt.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS requested_at BIGINT DEFAULT 0");
+            stmt.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS reviewed_by VARCHAR(50) DEFAULT NULL");
+            stmt.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS reviewed_at BIGINT DEFAULT 0");
 
             // 2. جدول التذاكر وإدارة الـ SLA (Tickets Table)
             stmt.execute("CREATE TABLE IF NOT EXISTS tickets (" +
@@ -124,6 +139,24 @@ public class DatabaseManager {
                     "details VARCHAR(255), " +
                     "created_at BIGINT NOT NULL)");
 
+            // 9. جدول إعدادات النظام والـ SLA (System Settings)
+            stmt.execute("CREATE TABLE IF NOT EXISTS system_settings (" +
+                    "setting_key VARCHAR(64) PRIMARY KEY, " +
+                    "setting_value VARCHAR(255) NOT NULL, " +
+                    "updated_by VARCHAR(50), " +
+                    "updated_at BIGINT NOT NULL)");
+
+            // 10. جدول سجل التدقيق الأمني الشامل (Security Audit Logs)
+            stmt.execute("CREATE TABLE IF NOT EXISTS security_audit_logs (" +
+                    "id INT AUTO_INCREMENT PRIMARY KEY, " +
+                    "event_type VARCHAR(50) NOT NULL, " +
+                    "actor_username VARCHAR(50), " +
+                    "actor_role VARCHAR(30), " +
+                    "target_resource VARCHAR(120), " +
+                    "outcome VARCHAR(20) NOT NULL, " +
+                    "details VARCHAR(255), " +
+                    "created_at BIGINT NOT NULL)");
+
             System.out.println("✅ H2 Relational Database initialized. Tables verified.");
 
             // زرع بيانات افتراضية إذا كانت الجداول فارغة
@@ -131,6 +164,9 @@ public class DatabaseManager {
 
             // ترقية كلمات المرور النصية القديمة إلى تجزئة PBKDF2-HMAC-SHA256 مع Salt
             migrateLegacyPasswords(conn);
+
+            // ترقية الأدوار القديمة إلى الأدوار القياسية الثلاثة (ADMIN, IT_SUPPORT, EMPLOYEE)
+            migrateLegacyRoles(conn);
 
             // Clean up any stale ONLINE/ACTIVE remote state left behind by an unexpected server shutdown
             resetStaleRemoteStatesOnStartup(conn);
@@ -142,15 +178,41 @@ public class DatabaseManager {
 
     private static void seedDefaultData(Connection conn) throws SQLException {
         // فحص جدول المستخدمين
+        long now = System.currentTimeMillis();
         try (Statement s = conn.createStatement();
              ResultSet rs = s.executeQuery("SELECT COUNT(*) FROM users")) {
             if (rs.next() && rs.getInt(1) == 0) {
-                try (PreparedStatement ps = conn.prepareStatement("INSERT INTO users (username, password, role) VALUES (?, ?, ?)")) {
-                    ps.setString(1, "admin"); ps.setString(2, CryptoUtils.hashPassword("123")); ps.setString(3, "IT_Support"); ps.executeUpdate();
-                    ps.setString(1, "tech_lead"); ps.setString(2, CryptoUtils.hashPassword("123")); ps.setString(3, "IT_Support"); ps.executeUpdate();
-                    ps.setString(1, "user_1"); ps.setString(2, CryptoUtils.hashPassword("123")); ps.setString(3, "Employee"); ps.executeUpdate();
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "INSERT INTO users (username, password, role, is_active, display_name, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?, ?)")) {
+                    ps.setString(1, "admin"); ps.setString(2, CryptoUtils.hashPassword("123")); ps.setString(3, Role.ADMIN.name()); ps.setString(4, "System Administrator"); ps.setLong(5, now); ps.setLong(6, now); ps.executeUpdate();
+                    ps.setString(1, "tech_lead"); ps.setString(2, CryptoUtils.hashPassword("123")); ps.setString(3, Role.IT_SUPPORT.name()); ps.setString(4, "IT Support Engineer"); ps.setLong(5, now); ps.setLong(6, now); ps.executeUpdate();
+                    ps.setString(1, "user_1"); ps.setString(2, CryptoUtils.hashPassword("123")); ps.setString(3, Role.EMPLOYEE.name()); ps.setString(4, "Employee User"); ps.setLong(5, now); ps.setLong(6, now); ps.executeUpdate();
                 }
-                System.out.println("🌱 Seeded initial accounts in H2 DB (PBKDF2 hashed).");
+                System.out.println("🌱 Seeded initial accounts in H2 DB (PBKDF2 hashed, 3-role RBAC).");
+            }
+        }
+
+        // Seed default system & SLA settings if empty
+        try (Statement s = conn.createStatement();
+             ResultSet rs = s.executeQuery("SELECT COUNT(*) FROM system_settings")) {
+            if (rs.next() && rs.getInt(1) == 0) {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "MERGE INTO system_settings (setting_key, setting_value, updated_by, updated_at) KEY(setting_key) VALUES (?, ?, 'SYSTEM', ?)")) {
+                    String[][] defaults = {
+                            {"sla.critical.seconds", "300"},
+                            {"sla.high.seconds", "600"},
+                            {"sla.medium.seconds", "1200"},
+                            {"sla.low.seconds", "1800"},
+                            {"remote.consent.ttl.seconds", "120"},
+                            {"remote.control.ttl.seconds", "300"}
+                    };
+                    for (String[] kv : defaults) {
+                        ps.setString(1, kv[0]);
+                        ps.setString(2, kv[1]);
+                        ps.setLong(3, now);
+                        ps.executeUpdate();
+                    }
+                }
             }
         }
 
@@ -194,13 +256,40 @@ public class DatabaseManager {
         return migrated;
     }
 
+    /**
+     * Safely migrates legacy role strings to canonical ADMIN / IT_SUPPORT / EMPLOYEE values
+     * and enforces the role CHECK constraint.
+     */
+    public static void migrateLegacyRoles(Connection conn) throws SQLException {
+        try (Statement s = conn.createStatement()) {
+            s.executeUpdate("UPDATE users SET role = 'IT_SUPPORT' WHERE UPPER(TRIM(role)) = 'IT_SUPPORT' AND role <> 'IT_SUPPORT'");
+            s.executeUpdate("UPDATE users SET role = 'EMPLOYEE' WHERE UPPER(TRIM(role)) = 'EMPLOYEE' AND role <> 'EMPLOYEE'");
+            s.executeUpdate("UPDATE users SET role = 'ADMIN' WHERE UPPER(TRIM(role)) = 'ADMIN' AND role <> 'ADMIN'");
+            s.executeUpdate("UPDATE users SET is_active = TRUE WHERE is_active IS NULL");
+
+            // Upgrade legacy seeded 'admin' account to ADMIN if no ADMIN account exists yet
+            try (ResultSet rs = s.executeQuery("SELECT COUNT(*) FROM users WHERE role = 'ADMIN'")) {
+                if (rs.next() && rs.getInt(1) == 0) {
+                    s.executeUpdate("UPDATE users SET role = 'ADMIN' WHERE LOWER(username) = 'admin'");
+                }
+            }
+            // Fallback for any unexpected legacy role values
+            s.executeUpdate("UPDATE users SET role = 'EMPLOYEE' WHERE role NOT IN ('ADMIN', 'IT_SUPPORT', 'EMPLOYEE')");
+            try {
+                s.execute("ALTER TABLE users ADD CONSTRAINT chk_users_role CHECK (role IN ('ADMIN', 'IT_SUPPORT', 'EMPLOYEE'))");
+            } catch (SQLException ignored) {
+                // Constraint already exists
+            }
+        }
+    }
+
     // ================== عمليات المستخدمين ==================
 
     public static String[] authenticateUser(String username, String password) {
         if (username == null || password == null || username.trim().isEmpty() || password.isEmpty()) {
             return null;
         }
-        String sql = "SELECT id, username, password, role FROM users WHERE LOWER(username) = LOWER(?)";
+        String sql = "SELECT id, username, password, role, is_active FROM users WHERE LOWER(username) = LOWER(?)";
         try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, username.trim());
             try (ResultSet rs = ps.executeQuery()) {
@@ -208,7 +297,18 @@ public class DatabaseManager {
                     int id = rs.getInt("id");
                     String canonicalUser = rs.getString("username");
                     String storedPassword = rs.getString("password");
-                    String canonicalRole = rs.getString("role");
+                    String canonicalRole = Role.normalizeName(rs.getString("role"));
+                    boolean isActive = rs.getBoolean("is_active");
+                    if (rs.wasNull()) isActive = true;
+
+                    if (canonicalRole == null) {
+                        canonicalRole = Role.EMPLOYEE.name();
+                    }
+                    if (!isActive) {
+                        logSecurityAudit("LOGIN_FAILED_DISABLED", canonicalUser, canonicalRole,
+                                "user:" + canonicalUser, "DENIED", "Disabled account attempted login");
+                        return null;
+                    }
 
                     if (CryptoUtils.isPasswordHashed(storedPassword)) {
                         if (CryptoUtils.verifyPassword(password, storedPassword)) {
@@ -217,7 +317,6 @@ public class DatabaseManager {
                     } else if (storedPassword != null && MessageDigest.isEqual(
                             password.getBytes(StandardCharsets.UTF_8),
                             storedPassword.getBytes(StandardCharsets.UTF_8))) {
-                        // Fallback migration if a legacy plaintext row was inserted after startup
                         try (PreparedStatement up = conn.prepareStatement("UPDATE users SET password = ? WHERE id = ?")) {
                             up.setString(1, CryptoUtils.hashPassword(password));
                             up.setInt(2, id);
@@ -237,17 +336,292 @@ public class DatabaseManager {
         if (username == null || password == null || username.trim().isEmpty() || password.trim().isEmpty()) {
             return false;
         }
-        String normalizedRole = "IT_Support".equals(role != null ? role.trim() : "") ? "IT_Support" : "Employee";
+        Role parsed = Role.parse(role);
+        String normalizedRole = (parsed != null) ? parsed.name() : Role.EMPLOYEE.name();
         String hashedPassword = CryptoUtils.hashPassword(password.trim());
-        String sql = "INSERT INTO users (username, password, role) VALUES (?, ?, ?)";
+        long now = System.currentTimeMillis();
+        String sql = "INSERT INTO users (username, password, role, is_active, display_name, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?, ?)";
         try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, username.trim().toLowerCase());
+            String cleanUser = username.trim().toLowerCase();
+            ps.setString(1, cleanUser);
             ps.setString(2, hashedPassword);
             ps.setString(3, normalizedRole);
+            ps.setString(4, cleanUser);
+            ps.setLong(5, now);
+            ps.setLong(6, now);
             return ps.executeUpdate() > 0;
         } catch (SQLException e) {
             return false; // اسم المستخدم مكرر
         }
+    }
+
+    public static boolean registerUserWithRequest(String username, String password, Role requestedRole) {
+        if (username == null || password == null || username.trim().isEmpty() || password.trim().isEmpty()) {
+            return false;
+        }
+        String hashedPassword = CryptoUtils.hashPassword(password.trim());
+        long now = System.currentTimeMillis();
+        boolean isPendingSupport = (requestedRole == Role.IT_SUPPORT);
+        String sql = "INSERT INTO users (username, password, role, is_active, display_name, created_at, updated_at, " +
+                "requested_role, approval_status, requested_at) VALUES (?, ?, 'EMPLOYEE', TRUE, ?, ?, ?, ?, ?, ?)";
+        try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            String cleanUser = username.trim().toLowerCase();
+            ps.setString(1, cleanUser);
+            ps.setString(2, hashedPassword);
+            ps.setString(3, cleanUser);
+            ps.setLong(4, now);
+            ps.setLong(5, now);
+            if (isPendingSupport) {
+                ps.setString(6, Role.IT_SUPPORT.name());
+                ps.setString(7, "PENDING");
+                ps.setLong(8, now);
+            } else {
+                ps.setNull(6, java.sql.Types.VARCHAR);
+                ps.setString(7, "NONE");
+                ps.setLong(8, 0L);
+            }
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            return false;
+        }
+    }
+
+    public static List<Map<String, Object>> listPendingRoleRequests() {
+        List<Map<String, Object>> list = new ArrayList<>();
+        String sql = "SELECT username, role, requested_role, approval_status, requested_at, reviewed_by, reviewed_at " +
+                "FROM users WHERE approval_status = 'PENDING' ORDER BY requested_at ASC";
+        try (Connection conn = getConnection(); Statement s = conn.createStatement(); ResultSet rs = s.executeQuery(sql)) {
+            while (rs.next()) {
+                Map<String, Object> m = new HashMap<>();
+                m.put("username", rs.getString("username"));
+                m.put("role", Role.normalizeName(rs.getString("role")));
+                m.put("requestedRole", rs.getString("requested_role"));
+                m.put("approvalStatus", rs.getString("approval_status"));
+                m.put("requestedAt", rs.getLong("requested_at"));
+                m.put("reviewedBy", rs.getString("reviewed_by"));
+                m.put("reviewedAt", rs.getLong("reviewed_at"));
+                list.add(m);
+            }
+        } catch (SQLException e) {
+            System.err.println("List Pending Role Requests error: " + e.getMessage());
+        }
+        return list;
+    }
+
+    /**
+     * Atomically reviews a PENDING IT_SUPPORT role request.
+     * Returns "OK", "NOT_PENDING", or "ERROR".
+     */
+    public static String reviewRoleRequest(String username, boolean approve, String adminUsername) {
+        if (username == null || username.isBlank()) return "ERROR";
+        long now = System.currentTimeMillis();
+        String sql = approve
+                ? "UPDATE users SET role = 'IT_SUPPORT', approval_status = 'APPROVED', reviewed_by = ?, reviewed_at = ?, updated_at = ? " +
+                  "WHERE LOWER(username) = LOWER(?) AND approval_status = 'PENDING' AND requested_role = 'IT_SUPPORT'"
+                : "UPDATE users SET approval_status = 'REJECTED', reviewed_by = ?, reviewed_at = ?, updated_at = ? " +
+                  "WHERE LOWER(username) = LOWER(?) AND approval_status = 'PENDING' AND requested_role = 'IT_SUPPORT'";
+        try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, adminUsername);
+            ps.setLong(2, now);
+            ps.setLong(3, now);
+            ps.setString(4, username.trim());
+            int rows = ps.executeUpdate();
+            return rows > 0 ? "OK" : "NOT_PENDING";
+        } catch (SQLException e) {
+            System.err.println("Review Role Request error: " + e.getMessage());
+            return "ERROR";
+        }
+    }
+
+    public static List<Map<String, Object>> listAllUsers() {
+        List<Map<String, Object>> list = new ArrayList<>();
+        String sql = "SELECT id, username, role, is_active, display_name, email, created_at, updated_at FROM users ORDER BY id ASC";
+        try (Connection conn = getConnection(); Statement s = conn.createStatement(); ResultSet rs = s.executeQuery(sql)) {
+            while (rs.next()) {
+                Map<String, Object> m = new HashMap<>();
+                m.put("id", rs.getInt("id"));
+                m.put("username", rs.getString("username"));
+                m.put("role", Role.normalizeName(rs.getString("role")));
+                boolean active = rs.getBoolean("is_active");
+                m.put("isActive", rs.wasNull() || active);
+                m.put("displayName", rs.getString("display_name"));
+                m.put("email", rs.getString("email"));
+                m.put("createdAt", rs.getLong("created_at"));
+                m.put("updatedAt", rs.getLong("updated_at"));
+                list.add(m);
+            }
+        } catch (SQLException e) {
+            System.err.println("List Users error: " + e.getMessage());
+        }
+        return list;
+    }
+
+    public static Map<String, Object> getUserProfile(String username) {
+        if (username == null || username.isBlank()) return null;
+        String sql = "SELECT id, username, role, is_active, display_name, email, created_at, updated_at FROM users WHERE LOWER(username) = LOWER(?)";
+        try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, username.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    Map<String, Object> m = new HashMap<>();
+                    m.put("id", rs.getInt("id"));
+                    m.put("username", rs.getString("username"));
+                    m.put("role", Role.normalizeName(rs.getString("role")));
+                    boolean active = rs.getBoolean("is_active");
+                    m.put("isActive", rs.wasNull() || active);
+                    m.put("displayName", rs.getString("display_name"));
+                    m.put("email", rs.getString("email"));
+                    m.put("createdAt", rs.getLong("created_at"));
+                    m.put("updatedAt", rs.getLong("updated_at"));
+                    return m;
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("Get User Profile error: " + e.getMessage());
+        }
+        return null;
+    }
+
+    public static boolean updateUserProfile(String username, String displayName, String email) {
+        if (username == null || username.isBlank()) return false;
+        String sql = "UPDATE users SET display_name = ?, email = ?, updated_at = ? WHERE LOWER(username) = LOWER(?)";
+        try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, displayName != null ? displayName.trim() : "");
+            ps.setString(2, email != null ? email.trim() : "");
+            ps.setLong(3, System.currentTimeMillis());
+            ps.setString(4, username.trim());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            System.err.println("Update Profile error: " + e.getMessage());
+            return false;
+        }
+    }
+
+    public static boolean updateUserRole(String username, Role newRole) {
+        if (username == null || username.isBlank() || newRole == null) return false;
+        String sql = "UPDATE users SET role = ?, updated_at = ? WHERE LOWER(username) = LOWER(?)";
+        try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, newRole.name());
+            ps.setLong(2, System.currentTimeMillis());
+            ps.setString(3, username.trim());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            System.err.println("Update User Role error: " + e.getMessage());
+            return false;
+        }
+    }
+
+    public static boolean setUserActiveStatus(String username, boolean active) {
+        if (username == null || username.isBlank()) return false;
+        String sql = "UPDATE users SET is_active = ?, updated_at = ? WHERE LOWER(username) = LOWER(?)";
+        try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setBoolean(1, active);
+            ps.setLong(2, System.currentTimeMillis());
+            ps.setString(3, username.trim());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            System.err.println("Set User Status error: " + e.getMessage());
+            return false;
+        }
+    }
+
+    public static boolean resetUserPassword(String username, String newPassword) {
+        if (username == null || username.isBlank() || newPassword == null || newPassword.isBlank()) return false;
+        String sql = "UPDATE users SET password = ?, updated_at = ? WHERE LOWER(username) = LOWER(?)";
+        try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, CryptoUtils.hashPassword(newPassword.trim()));
+            ps.setLong(2, System.currentTimeMillis());
+            ps.setString(3, username.trim());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            System.err.println("Reset Password error: " + e.getMessage());
+            return false;
+        }
+    }
+
+    public static String getFileUploader(String filename) {
+        if (filename == null || filename.isBlank()) return null;
+        String sql = "SELECT uploader FROM files WHERE name = ? ORDER BY id DESC LIMIT 1";
+        try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, filename.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getString("uploader");
+            }
+        } catch (SQLException e) {
+            System.err.println("Get File Uploader error: " + e.getMessage());
+        }
+        return null;
+    }
+
+    public static Map<String, String> getSystemSettings() {
+        Map<String, String> map = new HashMap<>();
+        String sql = "SELECT setting_key, setting_value FROM system_settings";
+        try (Connection conn = getConnection(); Statement s = conn.createStatement(); ResultSet rs = s.executeQuery(sql)) {
+            while (rs.next()) {
+                map.put(rs.getString("setting_key"), rs.getString("setting_value"));
+            }
+        } catch (SQLException e) {
+            System.err.println("Get System Settings error: " + e.getMessage());
+        }
+        return map;
+    }
+
+    public static void saveSystemSetting(String key, String value, String updatedBy) {
+        String sql = "MERGE INTO system_settings (setting_key, setting_value, updated_by, updated_at) KEY(setting_key) VALUES (?, ?, ?, ?)";
+        try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, key);
+            ps.setString(2, value);
+            ps.setString(3, updatedBy);
+            ps.setLong(4, System.currentTimeMillis());
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            System.err.println("Save System Setting error: " + e.getMessage());
+        }
+    }
+
+    public static void logSecurityAudit(String eventType, String actorUsername, String actorRole,
+                                        String targetResource, String outcome, String details) {
+        String sql = "INSERT INTO security_audit_logs (event_type, actor_username, actor_role, target_resource, outcome, details, created_at) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?)";
+        try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, eventType != null ? eventType : "UNKNOWN");
+            ps.setString(2, actorUsername);
+            ps.setString(3, actorRole);
+            ps.setString(4, targetResource);
+            ps.setString(5, outcome != null ? outcome : "INFO");
+            String safeDetails = details != null && details.length() > 250 ? details.substring(0, 250) : details;
+            ps.setString(6, safeDetails);
+            ps.setLong(7, System.currentTimeMillis());
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            System.err.println("Security Audit Log error: " + e.getMessage());
+        }
+    }
+
+    public static List<Map<String, Object>> listSecurityAuditLogs(int limit) {
+        List<Map<String, Object>> list = new ArrayList<>();
+        int safeLimit = Math.max(1, Math.min(limit, 500));
+        String sql = "SELECT * FROM security_audit_logs ORDER BY id DESC LIMIT ?";
+        try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, safeLimit);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> m = new HashMap<>();
+                    m.put("id", rs.getInt("id"));
+                    m.put("eventType", rs.getString("event_type"));
+                    m.put("actorUsername", rs.getString("actor_username"));
+                    m.put("actorRole", rs.getString("actor_role"));
+                    m.put("targetResource", rs.getString("target_resource"));
+                    m.put("outcome", rs.getString("outcome"));
+                    m.put("details", rs.getString("details"));
+                    m.put("createdAt", rs.getLong("created_at"));
+                    list.add(m);
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("List Security Audit Logs error: " + e.getMessage());
+        }
+        return list;
     }
 
     // ================== عمليات التذاكر ==================

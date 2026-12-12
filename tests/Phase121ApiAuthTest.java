@@ -276,9 +276,9 @@ public class Phase121ApiAuthTest {
             assertEquals(401, r12.statusCode(), "12. Unauthenticated GET /api/metrics returns 401");
 
             HttpResponse<String> metricsAuth = client.send(HttpRequest.newBuilder().uri(URI.create(baseUrl + "/api/metrics"))
-                    .header("Cookie", SessionManager.COOKIE_NAME + "=" + validCookie).GET().build(),
+                    .header("Cookie", SessionManager.COOKIE_NAME + "=" + adminCookie).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
-            assertEquals(200, metricsAuth.statusCode(), "12b. Authenticated GET /api/metrics returns 200");
+            assertEquals(200, metricsAuth.statusCode(), "12b. Authenticated staff GET /api/metrics returns 200");
 
             // 13: Audit report
             HttpResponse<String> r13 = client.send(HttpRequest.newBuilder().uri(URI.create(baseUrl + "/api/audit/report")).GET().build(),

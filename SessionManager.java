@@ -126,6 +126,23 @@ public class SessionManager {
         return sessions.remove(token.trim()) != null;
     }
 
+    /**
+     * Revokes all active sessions belonging to a user (used on account disable, role change, or password reset).
+     */
+    public int invalidateUserSessions(String username) {
+        if (username == null || username.isBlank()) return 0;
+        String target = username.trim();
+        int[] removed = {0};
+        sessions.entrySet().removeIf(entry -> {
+            if (entry.getValue().username != null && entry.getValue().username.equalsIgnoreCase(target)) {
+                removed[0]++;
+                return true;
+            }
+            return false;
+        });
+        return removed[0];
+    }
+
     public void purgeExpiredSessions() {
         long now = System.currentTimeMillis();
         sessions.entrySet().removeIf(entry -> now > entry.getValue().expiresAt);

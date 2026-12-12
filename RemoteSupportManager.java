@@ -478,7 +478,9 @@ public class RemoteSupportManager {
             return new ActionResult(404, "Session not found", null);
         }
         boolean isOwner = s.ownerUsername.equalsIgnoreCase(actorUsername);
-        boolean isSupportRequester = "IT_Support".equals(actorRole) && s.supportUsername.equalsIgnoreCase(actorUsername);
+        Role actorR = Role.parse(actorRole);
+        boolean isSupportRequester = (actorR == Role.ADMIN)
+                || (actorR == Role.IT_SUPPORT && s.supportUsername.equalsIgnoreCase(actorUsername));
         if (!isOwner && !isSupportRequester) {
             return new ActionResult(403, "Forbidden: not authorized to disconnect this session", null);
         }
@@ -505,7 +507,8 @@ public class RemoteSupportManager {
             return new ActionResult(404, "Device not found", null);
         }
         String owner = (String) dev.get("ownerUsername");
-        if (!owner.equalsIgnoreCase(actorUsername) && !"IT_Support".equals(actorRole)) {
+        if (!owner.equalsIgnoreCase(actorUsername)
+                && !AuthorizationService.hasPermission(actorRole, AuthorizationService.Permission.REMOTE_DEVICES_VIEW_ALL)) {
             return new ActionResult(403, "Forbidden: not authorized to revoke this device", null);
         }
 
@@ -549,7 +552,7 @@ public class RemoteSupportManager {
     }
 
     public List<Map<String, Object>> listAuthorizedDevices(String username, String role) {
-        String filter = "IT_Support".equals(role) ? null : username;
+        String filter = AuthorizationService.hasPermission(role, AuthorizationService.Permission.REMOTE_DEVICES_VIEW_ALL) ? null : username;
         return DatabaseManager.listRemoteDevices(filter);
     }
 
@@ -559,7 +562,7 @@ public class RemoteSupportManager {
 
     public List<Map<String, Object>> listAuthorizedSessions(String username, String role, int ticketIdFilter) {
         purgeExpiredSessions();
-        String filter = "IT_Support".equals(role) ? null : username;
+        String filter = AuthorizationService.hasPermission(role, AuthorizationService.Permission.REMOTE_SESSIONS_VIEW_ALL) ? null : username;
         List<Map<String, Object>> list = DatabaseManager.listRemoteSessions(filter, ticketIdFilter);
         for (Map<String, Object> m : list) {
             RemoteSession mem = sessions.get((String) m.get("sessionId"));
@@ -675,7 +678,9 @@ public class RemoteSupportManager {
         RemoteSession s = sessions.get(sessionId.trim());
         if (s == null) return new ActionResult(404, "Session not found", null);
         boolean isOwner = s.ownerUsername.equalsIgnoreCase(actorUsername);
-        boolean isSupport = "IT_Support".equals(actorRole) && s.supportUsername.equalsIgnoreCase(actorUsername);
+        Role actorR = Role.parse(actorRole);
+        boolean isSupport = (actorR == Role.ADMIN)
+                || (actorR == Role.IT_SUPPORT && s.supportUsername.equalsIgnoreCase(actorUsername));
         if (!isOwner && !isSupport) {
             return new ActionResult(403, "Forbidden: not authorized to stop control", null);
         }
@@ -698,7 +703,8 @@ public class RemoteSupportManager {
         }
         RemoteSession s = sessions.get(sessionId.trim());
         if (s == null) return new ActionResult(404, "Session not found", null);
-        if (!"IT_Support".equals(supportRole) || !s.supportUsername.equalsIgnoreCase(supportUsername)) {
+        Role supR = Role.parse(supportRole);
+        if (supR == null || !supR.isStaff() || (!supR.isAdmin() && !s.supportUsername.equalsIgnoreCase(supportUsername))) {
             DatabaseManager.logRemoteAuditEvent("CONTROL_INPUT_REJECTED", supportUsername, s.deviceId, s.sessionId,
                     "Unauthorized user attempted remote input");
             return new ActionResult(403, "Forbidden: not authorized for input on this session", s);
@@ -852,7 +858,9 @@ public class RemoteSupportManager {
             return new ActionResult(404, "Session not found", null);
         }
         boolean isOwner = s.ownerUsername.equalsIgnoreCase(actorUsername);
-        boolean isSupport = "IT_Support".equals(actorRole) && s.supportUsername.equalsIgnoreCase(actorUsername);
+        Role actorR = Role.parse(actorRole);
+        boolean isSupport = (actorR == Role.ADMIN)
+                || (actorR == Role.IT_SUPPORT && s.supportUsername.equalsIgnoreCase(actorUsername));
         if (!isOwner && !isSupport) {
             return new ActionResult(403, "Forbidden: not authorized to stop this stream", null);
         }
@@ -928,7 +936,8 @@ public class RemoteSupportManager {
         if (s == null) {
             return new FrameFetchResult(404, "Session not found", null, "STOPPED", 0, "UNKNOWN", "CONTROL_NONE");
         }
-        if (!"IT_Support".equals(requesterRole) || !s.supportUsername.equalsIgnoreCase(requesterUsername)) {
+        Role reqR = Role.parse(requesterRole);
+        if (reqR == null || !reqR.isStaff() || (!reqR.isAdmin() && !s.supportUsername.equalsIgnoreCase(requesterUsername))) {
             return new FrameFetchResult(403, "Forbidden: not authorized to view this session", null, "FORBIDDEN", 0, s.state.name(), s.controlState.name());
         }
         if (s.state != SessionState.ACTIVE) {

@@ -30,13 +30,19 @@ public class ApiAuthenticationGuard implements HttpHandler {
 
     private final SessionManager sessionManager;
     private final Set<String> allowedRoles;
+    private final AuthorizationService.Permission requiredPermission;
     private final AuthenticatedHandler delegate;
 
     public ApiAuthenticationGuard(SessionManager sessionManager, AuthenticatedHandler delegate) {
-        this(sessionManager, Collections.emptySet(), delegate);
+        this(sessionManager, Collections.emptySet(), null, delegate);
     }
 
     public ApiAuthenticationGuard(SessionManager sessionManager, Set<String> allowedRoles, AuthenticatedHandler delegate) {
+        this(sessionManager, allowedRoles, null, delegate);
+    }
+
+    public ApiAuthenticationGuard(SessionManager sessionManager, Set<String> allowedRoles,
+                                  AuthorizationService.Permission requiredPermission, AuthenticatedHandler delegate) {
         if (sessionManager == null || delegate == null) {
             throw new IllegalArgumentException("SessionManager and delegate handler are required");
         }
@@ -44,6 +50,7 @@ public class ApiAuthenticationGuard implements HttpHandler {
         this.allowedRoles = (allowedRoles == null || allowedRoles.isEmpty())
                 ? Collections.emptySet()
                 : Collections.unmodifiableSet(new HashSet<>(allowedRoles));
+        this.requiredPermission = requiredPermission;
         this.delegate = delegate;
     }
 
@@ -52,7 +59,13 @@ public class ApiAuthenticationGuard implements HttpHandler {
     }
 
     public static HttpHandler protectRoles(SessionManager sessionManager, Set<String> allowedRoles, AuthenticatedHandler delegate) {
-        return new ApiAuthenticationGuard(sessionManager, allowedRoles, delegate);
+        return new ApiAuthenticationGuard(sessionManager, allowedRoles, null, delegate);
+    }
+
+    public static HttpHandler protectPermission(SessionManager sessionManager,
+                                                AuthorizationService.Permission permission,
+                                                AuthenticatedHandler delegate) {
+        return new ApiAuthenticationGuard(sessionManager, Collections.emptySet(), permission, delegate);
     }
 
     public static final String CSRF_HEADER = "X-CSRF-Token";
@@ -66,12 +79,23 @@ public class ApiAuthenticationGuard implements HttpHandler {
             sendErrorJson(exchange, 401, "{\"status\":\"FAIL\",\"authenticated\":false,\"message\":\"Authentication required\"}");
             return;
         }
-        if (!allowedRoles.isEmpty() && !allowedRoles.contains(session.getRole())) {
+        String path = exchange.getRequestURI() != null ? exchange.getRequestURI().getPath() : "";
+        if (requiredPermission != null && !AuthorizationService.hasPermission(session.getRole(), requiredPermission)) {
+            DatabaseManager.logSecurityAudit("ACCESS_DENIED", session.getUsername(), session.getRole(),
+                    path, "DENIED", "Missing permission " + requiredPermission.name());
+            sendErrorJson(exchange, 403, "{\"status\":\"FAIL\",\"message\":\"Forbidden: insufficient permissions\"}");
+            return;
+        }
+        if (!allowedRoles.isEmpty() && !AuthorizationService.hasRole(session.getRole(), allowedRoles)) {
+            DatabaseManager.logSecurityAudit("ACCESS_DENIED", session.getUsername(), session.getRole(),
+                    path, "DENIED", "Role not permitted for endpoint");
             sendErrorJson(exchange, 403, "{\"status\":\"FAIL\",\"message\":\"Forbidden: insufficient permissions\"}");
             return;
         }
         String method = exchange.getRequestMethod() != null ? exchange.getRequestMethod().toUpperCase() : "GET";
         if (STATE_CHANGING_METHODS.contains(method) && !isValidCsrfToken(exchange, session)) {
+            DatabaseManager.logSecurityAudit("CSRF_REJECTED", session.getUsername(), session.getRole(),
+                    path, "DENIED", "Missing or invalid CSRF token");
             sendErrorJson(exchange, 403, "{\"status\":\"FAIL\",\"message\":\"Invalid or missing CSRF token\"}");
             return;
         }
@@ -117,7 +141,6 @@ public class ApiAuthenticationGuard implements HttpHandler {
         byte[] data = jsonBody.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
         exchange.getResponseHeaders().set("Cache-Control", "no-store");
-        exchange.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
         exchange.sendResponseHeaders(statusCode, data.length);
         try (OutputStream os = exchange.getResponseBody()) {
             os.write(data);
