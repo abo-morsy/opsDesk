@@ -34,8 +34,8 @@ public class ScreenCaptureService {
 
     public static final int DEFAULT_MAX_WIDTH = 1280;
     public static final int DEFAULT_MAX_HEIGHT = 720;
-    public static final float DEFAULT_JPEG_QUALITY = 0.55f;
-    public static final int DEFAULT_MAX_FPS = 8;
+    public static final float DEFAULT_JPEG_QUALITY = 0.45f;
+    public static final int DEFAULT_MAX_FPS = 12;
 
     public static final class EncodedFrame {
         final String sessionId;
@@ -117,7 +117,7 @@ public class ScreenCaptureService {
         }
 
         this.monitorIndex = (monitorIndex >= 0 && monitorIndex < devices.length) ? monitorIndex : 0;
-        this.maxFps = Math.max(1, Math.min(maxFps, 15));
+        this.maxFps = Math.max(1, Math.min(maxFps, 20));
         this.jpegQuality = Math.max(0.2f, Math.min(quality, 0.9f));
         this.activeSessionId.set(sessionId);
         this.latestPendingFrame.set(null);
@@ -211,7 +211,7 @@ public class ScreenCaptureService {
                         frame.width, frame.height, frame.seq, frame.base64Jpeg);
             } else {
                 try {
-                    Thread.sleep(15);
+                    Thread.sleep(5);
                 } catch (InterruptedException ie) {
                     break;
                 }

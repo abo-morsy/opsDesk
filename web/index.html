@@ -1196,18 +1196,20 @@
         body: JSON.stringify({ sessionId: viewerSessionId, monitorIndex: mon })
       });
       if (handleUnauthorizedResponse(res)) return;
-      if (viewerTimer) clearInterval(viewerTimer);
+      if (viewerTimer) clearTimeout(viewerTimer);
       viewerFrameCount = 0;
       viewerFpsStart = Date.now();
-      viewerTimer = setInterval(pollScreenFrame, 150);
+      viewerPollingActive = true;
+      pollScreenFrame();
     }
 
     function changeViewerMonitor() {
-      if (viewerTimer) startViewingSession();
+      if (viewerPollingActive) startViewingSession();
     }
 
     async function stopViewingSession() {
-      if (viewerTimer) { clearInterval(viewerTimer); viewerTimer = null; }
+      viewerPollingActive = false;
+      if (viewerTimer) { clearTimeout(viewerTimer); viewerTimer = null; }
       document.getElementById('viewerStatusBadge').innerText = 'STOPPED';
       if (!viewerSessionId) return;
       await fetch('/api/remote/stream/stop', {
@@ -1217,11 +1219,13 @@
       });
     }
 
+    let viewerPollingActive = false;
+
     async function pollScreenFrame() {
-      if (!viewerSessionId) return;
+      if (!viewerSessionId || !viewerPollingActive) return;
       try {
         const res = await fetch('/api/remote/stream/frame?sessionId=' + encodeURIComponent(viewerSessionId), { credentials: 'same-origin' });
-        if (handleUnauthorizedResponse(res)) { if (viewerTimer) clearInterval(viewerTimer); return; }
+        if (handleUnauthorizedResponse(res)) { viewerPollingActive = false; return; }
         const data = await res.json();
         const badge = document.getElementById('viewerStatusBadge');
         const img = document.getElementById('remoteScreenImg');
@@ -1232,7 +1236,7 @@
           ph.innerText = data.message || 'Session disconnected';
           ph.classList.remove('hidden');
           img.classList.add('hidden');
-          if (viewerTimer) { clearInterval(viewerTimer); viewerTimer = null; }
+          viewerPollingActive = false;
           return;
         }
 
@@ -1252,10 +1256,10 @@
         }
 
         if (data.hasFrame && data.dataUrl) {
-          img.src = data.dataUrl;
-          img.classList.remove('hidden');
-          ph.classList.add('hidden');
           if (data.seq !== viewerLastSeq) {
+            img.src = data.dataUrl;
+            img.classList.remove('hidden');
+            ph.classList.add('hidden');
             viewerLastSeq = data.seq;
             viewerFrameCount++;
           }
@@ -1267,7 +1271,12 @@
             viewerFpsStart = Date.now();
           }
         }
-      } catch (e) {}
+      } catch (e) {
+      } finally {
+        if (viewerPollingActive && viewerSessionId) {
+          viewerTimer = setTimeout(pollScreenFrame, 30);
+        }
+      }
     }
 
     let activeControlState = 'CONTROL_NONE';
@@ -1359,7 +1368,7 @@
       img.addEventListener('mousemove', e => {
         if (activeControlState !== 'CONTROL_ACTIVE') return;
         const now = Date.now();
-        if (now - lastMouseMoveSent < 60) return;
+        if (now - lastMouseMoveSent < 35) return;
         lastMouseMoveSent = now;
         const c = getNormalizedCoords(e);
         if (c) sendControlInput({ type: 'MOUSE_MOVE', x: c.x, y: c.y });
