@@ -39,8 +39,20 @@ public class DatabaseManager {
         return "";
     }
 
+    private static final java.util.concurrent.ConcurrentHashMap<String, org.h2.jdbcx.JdbcConnectionPool> POOLS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     public static Connection getConnection() throws SQLException {
-        return DriverManager.getConnection(getDbUrl(), getDbUser(), getDbPassword());
+        String url = getDbUrl();
+        String user = getDbUser();
+        String pass = getDbPassword();
+        String key = url + "|" + user + "|" + pass;
+        org.h2.jdbcx.JdbcConnectionPool pool = POOLS.computeIfAbsent(key, k -> {
+            org.h2.jdbcx.JdbcConnectionPool p = org.h2.jdbcx.JdbcConnectionPool.create(url, user, pass);
+            p.setMaxConnections(24);
+            return p;
+        });
+        return pool.getConnection();
     }
 
     public static void initDatabase() {

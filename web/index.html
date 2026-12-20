@@ -704,7 +704,11 @@
           navEl.className = "w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition text-slate-400 hover:bg-slate-800/60 hover:text-slate-200";
         }
       });
+      if (viewName === 'chat') fetchMessages();
       if (viewName === 'tickets') renderTicketsTable();
+      if (viewName === 'private') { populatePrivateRoomSelect(); fetchPrivateMessages(); }
+      if (viewName === 'vault') fetchFiles();
+      if (viewName === 'metrics' && isStaff()) fetchTelemetry();
       if (viewName === 'remote') { fetchRemoteDevices(); fetchRemoteSessions(); }
       if (viewName === 'users' && isAdmin()) fetchAdminUsers();
       if (viewName === 'audit' && isAdmin()) fetchAdminAuditLogs();
@@ -866,27 +870,41 @@
       return false;
     }
 
+    const pollingInFlight = { messages: false, tickets: false, metrics: false, files: false, remote: false, priv: false };
+
     function startPollingEngines() {
       stopPollingEngines();
-      pollingTimers.push(setInterval(fetchMessages, 1200));
       fetchMessages();
-
-      pollingTimers.push(setInterval(fetchTickets, 1500));
       fetchTickets();
+      if (isStaff()) fetchTelemetry();
 
-      pollingTimers.push(setInterval(fetchTelemetry, 2000));
-      fetchTelemetry();
+      pollingTimers.push(setInterval(() => {
+        if (activeView === 'chat') fetchMessages();
+      }, 2000));
 
-      pollingTimers.push(setInterval(fetchFiles, 3000));
-      fetchFiles();
+      pollingTimers.push(setInterval(fetchTickets, 3500));
+
+      if (isStaff()) {
+        pollingTimers.push(setInterval(fetchTelemetry, 3000));
+      }
+
+      pollingTimers.push(setInterval(() => {
+        if (activeView === 'vault') fetchFiles();
+      }, 4000));
+
+      pollingTimers.push(setInterval(() => {
+        if (activeView === 'private' && currentPrivateTicketId) fetchPrivateMessages();
+      }, 2500));
 
       pollingTimers.push(setInterval(() => {
         if (activeView === 'remote') { fetchRemoteDevices(); fetchRemoteSessions(); }
-      }, 2000));
+      }, 2500));
     }
 
     let lastMsgCount = 0;
     async function fetchMessages() {
+      if (pollingInFlight.messages) return;
+      pollingInFlight.messages = true;
       try {
         const res = await fetch('/api/messages', { credentials: 'same-origin' });
         if (handleUnauthorizedResponse(res)) return;
@@ -895,7 +913,10 @@
           lastMsgCount = list.length;
           renderChat(list);
         }
-      } catch (err) {}
+      } catch (err) {
+      } finally {
+        pollingInFlight.messages = false;
+      }
     }
 
     function renderChat(messages) {
@@ -947,13 +968,19 @@
     }
 
     async function fetchTickets() {
+      if (pollingInFlight.tickets) return;
+      pollingInFlight.tickets = true;
       try {
         const res = await fetch('/api/tickets', { credentials: 'same-origin' });
         if (handleUnauthorizedResponse(res)) return;
         ticketsCache = await res.json();
         updateTicketBadges();
+        populatePrivateRoomSelect();
         if (activeView === 'tickets') renderTicketsTable();
-      } catch (err) {}
+      } catch (err) {
+      } finally {
+        pollingInFlight.tickets = false;
+      }
     }
 
     function updateTicketBadges() {
@@ -1067,28 +1094,64 @@
       if (!handleUnauthorizedResponse(res)) fetchTickets();
     }
 
+    function populatePrivateRoomSelect() {
+      const sel = document.getElementById('privateRoomSelect');
+      if (!sel) return;
+      const prev = currentPrivateTicketId ? String(currentPrivateTicketId) : sel.value;
+      sel.innerHTML = '<option value="">Select Ticket Room...</option>';
+      ticketsCache.forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = String(t.id);
+        opt.textContent = `#${t.id} - ${t.title} (${t.status})`;
+        sel.appendChild(opt);
+      });
+      if (prev) sel.value = prev;
+    }
+
+    function switchPrivateRoom(val) {
+      const id = parseInt(val, 10);
+      if (!id) {
+        currentPrivateTicketId = null;
+        document.getElementById('privateRoomHeader').innerText = 'No Ticket Selected';
+        document.getElementById('privateChatStream').innerHTML = `
+          <div class="border border-slate-800 bg-surface-900/60 rounded-lg p-3 text-center text-xs text-slate-400">
+            Select an active incident from the table or dropdown above to begin a dedicated 1-on-1 support session.
+          </div>`;
+        return;
+      }
+      currentPrivateTicketId = id;
+      document.getElementById('privateRoomHeader').innerText = `Incident #${id}`;
+      fetchPrivateMessages();
+    }
+
     function openPrivateTicketRoom(ticketId) {
       currentPrivateTicketId = ticketId;
       document.getElementById('privateRoomHeader').innerText = `Incident #${ticketId}`;
+      populatePrivateRoomSelect();
       switchView('private');
       fetchPrivateMessages();
     }
 
     async function fetchPrivateMessages() {
-      if (!currentPrivateTicketId) return;
+      if (!currentPrivateTicketId || pollingInFlight.priv) return;
+      pollingInFlight.priv = true;
       try {
-        const res = await fetch('/api/room_messages?ticketId=' + currentPrivateTicketId);
+        const res = await fetch('/api/room_messages?ticketId=' + currentPrivateTicketId, { credentials: 'same-origin' });
+        if (handleUnauthorizedResponse(res) || !res.ok) return;
         const list = await res.json();
         const container = document.getElementById('privateChatStream');
-        container.innerHTML = '';
+        container.innerHTML = list.length ? '' : '<div class="text-xs text-slate-500 text-center py-4">No direct messages for this ticket yet.</div>';
         list.forEach(m => {
           const div = document.createElement('div');
           div.className = "bg-surface-900 border border-slate-800 p-2.5 rounded text-xs";
-          div.innerHTML = `<span class="font-semibold text-slate-300">${m.sender}:</span> <span class="text-slate-200">${escapeHtml(m.text)}</span>`;
+          div.innerHTML = `<span class="font-semibold text-slate-300">${escapeHtml(m.sender)}:</span> <span class="text-slate-200">${escapeHtml(m.text)}</span>`;
           container.appendChild(div);
         });
         container.scrollTop = container.scrollHeight;
-      } catch (err) {}
+      } catch (err) {
+      } finally {
+        pollingInFlight.priv = false;
+      }
     }
 
     async function handleSendPrivateChat(e) {
@@ -1108,10 +1171,12 @@
     }
 
     async function fetchTelemetry() {
+      if (!isStaff() || pollingInFlight.metrics) return;
+      pollingInFlight.metrics = true;
       try {
         const start = performance.now();
         const res = await fetch('/api/metrics', { credentials: 'same-origin' });
-        if (handleUnauthorizedResponse(res)) return;
+        if (handleUnauthorizedResponse(res) || !res.ok) return;
         const rtt = Math.round(performance.now() - start);
         document.getElementById('pingIndicator').innerText = `Ping: ${rtt}ms`;
 
@@ -1120,13 +1185,18 @@
         document.getElementById('metricBandwidth').innerText = (data.bandwidthKb || 0) + ' KB';
         document.getElementById('metricEscalations').innerText = data.slaBreaches || 0;
         document.getElementById('sideUsers').innerText = data.activeUsers || 1;
-      } catch (err) {}
+      } catch (err) {
+      } finally {
+        pollingInFlight.metrics = false;
+      }
     }
 
     async function fetchFiles() {
+      if (pollingInFlight.files) return;
+      pollingInFlight.files = true;
       try {
         const res = await fetch('/api/files', { credentials: 'same-origin' });
-        if (handleUnauthorizedResponse(res)) return;
+        if (handleUnauthorizedResponse(res) || !res.ok) return;
         const files = await res.json();
         const tbody = document.getElementById('filesTableBody');
         tbody.innerHTML = '';
@@ -1150,7 +1220,10 @@
           `;
           tbody.appendChild(tr);
         });
-      } catch (err) {}
+      } catch (err) {
+      } finally {
+        pollingInFlight.files = false;
+      }
     }
 
     async function handleFileUpload(input) {
